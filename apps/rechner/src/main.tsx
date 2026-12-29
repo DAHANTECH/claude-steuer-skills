@@ -56,7 +56,7 @@ function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:s
         if (!window.confirm('Vorbelegte Felder und enthaltene Kostenlisten übernehmen? Bestehende Werte dieser Felder werden ersetzt.')) return
         try {vorbelegen(angebot);location.reload()} catch(e){setMessage(String(e))}
       }}>Vorbelegung übernehmen</button></p>}
-      <Routes key={jahr}><Route path="/jahresende" element={<Jahresende/>}/><Route path="/rechtsform" element={<Rechtsform/>}/><Route path="/fixkosten" element={<Fixkosten/>}/><Route path="*" element={<Navigate to="/jahresende" replace/>}/></Routes>
+      <Routes><Route path="/jahresende" element={<Jahresende/>}/><Route path="/rechtsform" element={<Rechtsform/>}/><Route path="/fixkosten" element={<Fixkosten/>}/><Route path="*" element={<Navigate to="/jahresende" replace/>}/></Routes>
   </AppShell>
 }
 async function start() {
