@@ -262,6 +262,38 @@ def test_workflow_und_profil_zeitplan_passen(cfg):
     assert w['on']['workflow_dispatch']['inputs']['ausfuehren']['default'] is False
 
 
+def test_workflow_temporäre_pfade_ohne_runner_im_job_env(tmp_path):
+    w = yaml.safe_load((MODUL / 'vorlagen/belegeingang-sync.yml').read_text())
+    job = w['jobs']['sortieren']
+    assert all('runner.' not in wert for wert in job['env'].values())
+    umgebung = tmp_path / 'github-env'
+    lauf = subprocess.run(
+        ['bash', '-e', '-o', 'pipefail', '-c', job['steps'][0]['run']],
+        env={'RUNNER_TEMP': str(tmp_path), 'GITHUB_ENV': str(umgebung)},
+        capture_output=True, text=True,
+    )
+    assert lauf.returncode == 0, lauf.stderr
+    assert dict(zeile.split('=', 1) for zeile in umgebung.read_text().splitlines()) == {
+        'STEUER_SKILLS_PROFIL': str(tmp_path / 'firmenprofil.yaml'),
+        'STEUER_SKILLS_DATEN': str(tmp_path / 'belegeingang-daten'),
+    }
+
+
+def test_workflow_prüfbedarf_warnt_aber_echte_fehler_bleiben_rot():
+    w = yaml.safe_load((MODUL / 'vorlagen/belegeingang-sync.yml').read_text())
+    schritt = next(schritt for schritt in w['jobs']['sortieren']['steps']
+                   if schritt.get('name') == 'Sortieren')
+    for code in (0, 2, 1, 7):
+        lauf = subprocess.run(
+            ['bash', '-e', '-o', 'pipefail', '-c',
+             f'python() {{ return {code}; }}\n' + schritt['run']],
+            env={'EREIGNIS': 'schedule', 'AUSFUEHREN': 'false', 'AUTOMATIK': ''},
+            capture_output=True, text=True,
+        )
+        assert lauf.returncode == (0 if code == 2 else code), lauf.stderr
+        assert ('::warning::' in lauf.stdout) == (code == 2)
+
+
 def test_upload_ohne_adresse_braucht_keinen_zugang(cfg):
     assert u.upload(None, cfg, True) == [{'status': 'DATEV-Upload nicht eingerichtet'}]
 
