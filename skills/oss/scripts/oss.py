@@ -61,7 +61,10 @@ def vorbereiten(daten, p):
         satz, netto, steuer = (betrag(z[k]) for k in ('satz', 'netto', 'steuer'))
         if not 0 < satz <= 30 or netto <= 0:
             raise ValueError('Satz oder Bemessungsgrundlage außerhalb unterstützter Standardfälle')
-        if (netto * satz / 100).quantize(Decimal('.01'), rounding=ROUND_HALF_UP) != steuer:
+        # Shopdaten können die Steuer aus dem Bruttopreis statt dem Netto berechnen.
+        aus_netto = (netto * satz / 100).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+        aus_brutto = ((netto + steuer) * satz / (100 + satz)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+        if steuer not in (aus_netto, aus_brutto):
             raise ValueError('Steuer stimmt nicht mit Netto und Satz überein')
         schlüssel = (land, z['satzart'], satz)
         g = gruppen.setdefault(schlüssel, {'netto': Decimal(0), 'steuer': Decimal(0), 'quellen': set()})

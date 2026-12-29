@@ -77,11 +77,12 @@ Das Modul importiert keinen Code aus `steuerpaket-de`. JSON ist der einzige Übe
    ```
 
    Ohne `--ausführen` entstehen ausschließlich
-   `daten_pfad('ustva', <zeitraum>, 'voranmeldung.xml')` und `pruefbericht.json` daneben.
+   `daten_pfad('ustva', <zeitraum>, 'fassung-<n>', 'voranmeldung.xml')` und `pruefbericht.json` daneben.
    `--ausführen` hat hier keine zusätzliche Wirkung: auch dann keinerlei Portalzugriff,
-   Versand oder Statusänderung. Vorhandener Ausgabeordner führt zum Abbruch; nicht löschen
-   oder überschreiben. Eine neue Fassung unter einem anderen privaten Datenwurzelordner
-   vorbereiten und den Vergleich zur bisherigen Fassung dokumentieren.
+   Versand oder Statusänderung. Jeder Lauf legt exklusiv einen freien Fassungsordner ab
+   `fassung-1` an; vorhandene Fassungen und Abgaben bleiben erhalten. Mit `--eingabe <pfad>`
+   eine korrigierte Kennzahlen-JSON einlesen, sonst gilt der bisherige Steuerpaketpfad.
+   Bei Berichtigungen Kz 10 und Grund angeben; Vergleich zur bisherigen Fassung dokumentieren.
 3. Format: `Anmeldungssteuern`, Jahresnamespace, `Erstellungsdatum` vor `DatenLieferant`,
    Unternehmeranschrift, Jahr, Zeitraum, Bundessteuernummer, Kennzahlen in Schemareihenfolge;
    ISO-8859-15, kein ERiC-Transferumschlag. Der Finanzamtsname steht im Bericht, die Zuordnung
@@ -123,7 +124,9 @@ Belegquelle, Prüfergebnis und offene Abweichungen separat im privaten Datenordn
   prüfen, eine OSS-Nummer genügt nicht. Fremdwährung nach § 16 Abs. 6 UStG prüfen.
 - Kz 46/47 und 84/85 paarweise; hier nur positive 19-%-Standardfälle. Kz 67 höchstens die
   §-13b-Steuer und nur im tatsächlich abzugsfähigen Umfang. Kleine Restbeträge erst nach
-  Summierung kürzen. Abweichende Sätze oder negative RC-Korrekturen bleiben gesperrt.
+  Summierung kürzen. Abweichungen von der 19-%-Summenrechnung erscheinen als Prüfhinweise
+  im Bericht, da belegweise Rundungen möglich sind. Hinweise vor Abgabe anhand der Belege
+  klären; abweichende Sätze nicht ungeprüft übernehmen. Negative RC-Korrekturen bleiben gesperrt.
 - Lieferort und Versandherkunft je Position prüfen: DE-/AT-UVA und OSS nicht doppelt melden.
   EU-B2B-Lieferungen und Leistungen gegen Kz 41/21 und ZM abstimmen; USt-IdNr.- und
   Gelangensnachweise prüfen. Kundenland allein entscheidet nicht über Steuerzuständigkeit.

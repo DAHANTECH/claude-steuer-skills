@@ -80,15 +80,18 @@ def prüfe_kennzahlen(daten, p):
         raise ValueError('Kz 39: Dauerfristverlängerung und letzter Zeitraum ausdrücklich bestätigen')
     if werte.get('39', 0) < 0:
         raise ValueError('Kz 39 darf nicht negativ sein')
+    hinweise = []
     for basis, steuer in (('46', '47'), ('84', '85')):
         if (basis in werte) != (steuer in werte):
             raise ValueError(f'Kz {basis}/{steuer} müssen paarweise vorliegen')
         if basis in werte:
             b, s = werte[basis], werte[steuer]
-            # Quelle: Steuer auf ungekürzte Summe, Basis auf volle Euro abgeschnitten.
-            # Nur positive 19-%-Standardfälle; gemischte Sätze und Korrekturen bleiben gesperrt.
-            if b < 0 or s < 0 or not b * Decimal('.19') <= s <= (b + Decimal('.99')) * Decimal('.19') + Decimal('.005'):
-                raise ValueError(f'Kz {basis}/{steuer}: kein plausibler 19-%-Standardfall')
+            if b < 0 or s < 0:
+                raise ValueError(f'Kz {basis}/{steuer}: negative RC-Korrekturen nicht unterstützt')
+            # Belegweise gerundete Steuer kann vom Bereich der Summenrechnung abweichen.
+            if not b * Decimal('.19') <= s <= (b + Decimal('.99')) * Decimal('.19') + Decimal('.005'):
+                hinweise.append(f'Kz {basis}/{steuer}: außerhalb der 19-%-Summenrechnung; '
+                                'Belegrundungen und Steuersätze vor Abgabe prüfen')
     rc = werte.get('47', 0) + werte.get('85', 0)
     if not 0 <= werte.get('67', 0) <= rc:
         raise ValueError('Kz 67 übersteigt §-13b-Steuer oder ist negativ')
@@ -98,14 +101,14 @@ def prüfe_kennzahlen(daten, p):
         raise ValueError(f'Kz 83 stimmt nicht mit Gegenrechnung überein (Soll {soll:.2f})')
     if p['steuer']['kleinunternehmer']:
         raise ValueError('Kleinunternehmer-Sonderanmeldung benötigt gesonderte Prüfung')
-    return jahr, teil, werte
+    return jahr, teil, werte, hinweise
 
 
 def erzeuge(daten, p, erstellungsdatum=None):
     if not isinstance(daten, dict):
         raise ValueError("Eingabe muss ein JSON-Objekt sein")
     firma, (straße, nummer, zusatz), steuernummer = stammdaten(p)
-    jahr, teil, werte = prüfe_kennzahlen(daten, p)
+    jahr, teil, werte, hinweise = prüfe_kennzahlen(daten, p)
     datum = date.fromisoformat(erstellungsdatum) if erstellungsdatum else date.today()
     wurzel = ET.Element('Anmeldungssteuern', {
         'xmlns': f'http://finkonsens.de/elster/elsteranmeldung/ustva/v{jahr}', 'version': jahr})
@@ -145,6 +148,7 @@ def erzeuge(daten, p, erstellungsdatum=None):
     bericht = {'status': 'ENTWURF, NICHT ÜBERMITTELT', 'zeitraum': daten['zeitraum'],
                'finanzamt': firma['finanzamt'], 'kennzahlen': daten['kennzahlen'],
                'rechenprüfung': 'bestanden', 'belegprüfung': 'UNGEPRÜFT',
+               'prüfhinweise': hinweise,
                'offen': ['Monatsabschluss und Bankabgleich', 'Periodenzuordnung und Teilsendungen',
                          'Vorsteuerberechtigung, Vorschüsse und Rechnungszugang',
                          'Reverse Charge, Fremdwährung und ausländische Steuer',
@@ -159,23 +163,31 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profil', type=Path, default=profilwerkzeug.profil_pfad())
     parser.add_argument('--zeitraum', required=True)
+    parser.add_argument('--eingabe', type=Path, help='Kennzahlen-JSON, sonst Vorgabepfad im Steuerpaket')
     parser.add_argument('--erstellungsdatum', help='JJJJ-MM-TT, sonst heutiges Datum')
     parser.add_argument('--ausführen', action='store_true', help='Keine zusätzliche Wirkung; kein Portalzugriff')
     args = parser.parse_args(argv)
     try:
         periode(args.zeitraum)
-        eingabe = profilwerkzeug.daten_pfad('steuerpaket', args.zeitraum, 'kennzahlen.json')
+        eingabe = args.eingabe or profilwerkzeug.daten_pfad('steuerpaket', args.zeitraum, 'kennzahlen.json')
         daten = json.loads(eingabe.read_text(encoding='utf-8'))
         if not isinstance(daten, dict) or daten.get('zeitraum') != args.zeitraum:
             raise ValueError('Zeitraum in Datei und Aufruf verschieden')
         xml, bericht = erzeuge(daten, profilwerkzeug.lade(args.profil), args.erstellungsdatum)
         text = json.dumps(bericht, ensure_ascii=False, indent=2) + '\n'
-        ziel = profilwerkzeug.daten_pfad('ustva', args.zeitraum)
-        # Eigenes neues Verzeichnis; Wiederholung überschreibt keinen Nutzerentwurf.
-        ziel.mkdir(parents=True, exist_ok=False)
+        ordner = profilwerkzeug.daten_pfad('ustva', args.zeitraum)
+        # Exklusives Anlegen schützt auch bei gleichzeitig gestarteten Fassungen.
+        fassung = 1
+        while True:
+            ziel = ordner / f'fassung-{fassung}'
+            try:
+                ziel.mkdir(parents=True, exist_ok=False)
+                break
+            except FileExistsError:
+                fassung += 1
         (ziel / 'voranmeldung.xml').write_bytes(xml)
         (ziel / 'pruefbericht.json').write_text(text, encoding='utf-8')
-        print('XML und Prüfbericht erstellt. Belegprüfung offen; Absenden nur durch den Nutzer.')
+        print(f'XML und Prüfbericht erstellt: {ziel}. Belegprüfung offen; Absenden nur durch den Nutzer.')
         return 0
     except (OSError, ValueError, TypeError, KeyError, ET.ParseError) as exc:
         print(f'ABBRUCH: {exc}', file=sys.stderr)

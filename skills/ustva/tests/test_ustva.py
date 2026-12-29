@@ -135,12 +135,29 @@ def test_cli_erzeugt_datei_und_bericht_ohne_überschreiben(tmp_path, monkeypatch
     (eingabe / 'kennzahlen.json').write_text(json.dumps(daten), encoding='utf-8')
     args = ['--profil', str(pfad), '--zeitraum', '2026-09']
     assert m.main(args) == 0
-    ziel = tmp_path / 'ustva' / '2026-09'
+    ziel = tmp_path / 'ustva' / '2026-09' / 'fassung-1'
     assert sorted(x.name for x in ziel.iterdir()) == ['pruefbericht.json', 'voranmeldung.xml']
     vorher = (ziel / 'voranmeldung.xml').read_bytes()
     ET.fromstring(vorher)
-    assert m.main(args + ['--ausführen']) == 2
+    assert m.main(args + ['--ausführen']) == 0
     assert (ziel / 'voranmeldung.xml').read_bytes() == vorher
+    zweite = ziel.parent / 'fassung-2'
+    zweite_dateien = {x.name: x.read_bytes() for x in zweite.iterdir()}
+    abgabe = ziel.parent / 'abgabe'
+    abgabe.mkdir()
+    (abgabe / 'bestätigung.txt').write_text('Erfundener Testnachweis', encoding='utf-8')
+    daten.update(berichtigungsgrund='Erfundene Rechnungskorrektur')
+    daten['kennzahlen'].update({'10': '1.00', '66': '51.00', '83': '153.00'})
+    korrektur = tmp_path / 'korrektur.json'
+    korrektur.write_text(json.dumps(daten), encoding='utf-8')
+    assert m.main(args + ['--eingabe', str(korrektur)]) == 0
+    dritte = ziel.parent / 'fassung-3'
+    assert b'<Kz10>1</Kz10>' in (dritte / 'voranmeldung.xml').read_bytes()
+    assert b'<Kz83>153.00</Kz83>' in (dritte / 'voranmeldung.xml').read_bytes()
+    assert json.loads((dritte / 'pruefbericht.json').read_text())['kennzahlen']['83'] == '153.00'
+    assert (ziel / 'voranmeldung.xml').read_bytes() == vorher
+    assert {x.name: x.read_bytes() for x in zweite.iterdir()} == zweite_dateien
+    assert (abgabe / 'bestätigung.txt').read_text() == 'Erfundener Testnachweis'
 
 
 def test_fehlerhafte_eingabe_schreibt_nichts(tmp_path, monkeypatch, daten, p):
@@ -183,3 +200,34 @@ def test_berichtigungsgrund_null_ist_fehlend(daten, p):
     daten['berichtigungsgrund'] = None
     with pytest.raises(ValueError, match='berichtigungsgrund'):
         m.erzeuge(daten, p)
+
+
+@pytest.mark.parametrize('basis,steuer', [('46', '47'), ('84', '85')])
+def test_belegweise_rc_rundung_ergibt_prüfhinweis(p, basis, steuer):
+    # Drei erfundene Rechnungen zu 5,34 EUR: jeweils 1,01 EUR Steuer.
+    daten = {'zeitraum': '2026-09', 'kennzahlen': {
+        '81': '0.00', '66': '0.00', '83': '0.00',
+        basis: '16.00', steuer: '3.03', '67': '3.03'}}
+    xml, bericht = m.erzeuge(daten, p)
+    assert f'<Kz{steuer}>3.03</Kz{steuer}>'.encode() in xml
+    assert any(f'Kz {basis}/{steuer}' in hinweis for hinweis in bericht['prüfhinweise'])
+    daten['kennzahlen'][basis] = '-16.00'
+    with pytest.raises(ValueError, match='negative RC-Korrekturen'):
+        m.erzeuge(daten, p)
+
+
+def test_oss_bruttopreis_rundung_mit_gruppendifferenz(p):
+    datei = DATEI.parents[2] / 'oss' / 'scripts' / 'oss.py'
+    spec = importlib.util.spec_from_file_location('oss_rundung', datei)
+    oss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(oss)
+    daten = {'zeitraum': '2026-Q3', 'abgrenzung_geprüft': True, 'oss': [{
+        'land': 'AT', 'versandland': 'DE', 'kundenart': 'b2c', 'sondergebiet': False,
+        'satzart': 'STANDARD', 'satz': '20.00', 'netto': '8.32', 'steuer': '1.67',
+        'satz_fundstelle': 'Erfundener Testnachweis'}]}
+    ergebnis = oss.vorbereiten(daten, p)
+    assert ergebnis['gesamtsteuer'] == '1.67'
+    assert ergebnis['länder'][0]['rundungsdifferenz'] == '0.01'
+    daten['oss'][0]['steuer'] = '1.68'
+    with pytest.raises(ValueError, match='Steuer stimmt nicht'):
+        oss.vorbereiten(daten, p)
