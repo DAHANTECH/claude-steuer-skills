@@ -85,6 +85,36 @@ def test_bestehende_zuordnung_und_wiederholung(daten):
     assert not m.abgleichen([u], [b], {})['sichere_buchungen']
 
 
+def test_bestehende_zuordnung_ohne_vorschlagsregeln(daten):
+    u, b = daten
+    u.update(beleg_id='b1', geprüft='ja', verwendungszweck='Lastschrift', partner='Wolkenwerk GmbH')
+    b.update(umsatz_id='u1', datum='2026-03-20', bezahlt='ja', verbucht='ja')
+    ergebnis = m.abgleichen([u], [b], {})
+    assert ergebnis['sichere_buchungen'][0]['status'] == 'BEREITS_ZUGEORDNET'
+    assert not ergebnis['unsichere_faelle'] and not ergebnis['fehler']
+    for änderung in (dict(betrag='43.17'), dict(währung='USD'), dict(richtung='eingang'),
+                     dict(umsatz_id=''), dict(umsatz_id='u2')):
+        assert not m.abgleichen([u], [dict(b, **änderung)], {})['sichere_buchungen']
+    assert not m.abgleichen([u, dict(u, id='u2')], [b], {})['sichere_buchungen']
+    assert not m.abgleichen([u], [b, dict(b, id='b2')], {})['sichere_buchungen']
+    assert not m.abgleichen([dict(u, beleg_id='')], [dict(b, umsatz_id='')], {})['sichere_buchungen']
+
+
+def test_listen_nach_bestem_hinweis(daten):
+    u, b = daten
+    u['betrag'] = '-43.17'
+    schlechter = dict(b, id='b2', datum='2026-03-20')
+    ergebnis = m.abgleichen([u], [schlechter, b], {})
+    assert ergebnis['unsichere_faelle'][0]['umsatz_id'] == 'u1'
+    assert not ergebnis['sichere_buchungen'] and not ergebnis['fehler']
+    ergebnis = m.abgleichen([u], [schlechter], {})
+    assert not ergebnis['sichere_buchungen'] and not ergebnis['unsichere_faelle']
+    assert ergebnis['fehler'][0]['status'] == 'FEHLER'
+    assert ergebnis['fehler'][0]['umsatz_id'] == 'u1'
+    ergebnis = m.abgleichen([u], [], {})
+    assert ergebnis['fehler'][0]['status'] == 'KEIN_TREFFER'
+
+
 @pytest.mark.parametrize('art', ['bankgebühr', 'zahlungsdienst-auszahlung', 'steuerzahlung'])
 def test_sonderfall_nur_mit_profilregel(daten, art):
     u, _ = daten

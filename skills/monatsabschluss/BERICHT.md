@@ -82,3 +82,36 @@ Modulordner, ausdrücklich so beauftragt. UNGEPRÜFT: CI/Remote-Status und ein b
 Kickoff zu Schritt 2 außerhalb dieses Auftrags. Fetch und Remote-Abfragen waren beim
 Check technisch gesperrt. Kein Commit, Merge, Aufräumen fremder Arbeit oder Änderung
 der zentralen Regeln vorgenommen. Die lokale Regelprüfung war erfolgreich.
+
+## Nachtrag: P2-Korrekturen zum Review von `2d7ceab`
+
+Beide Befunde sind am Code bestätigt, kein Fehlbefund. Nur P2-1 und P2-2 wurden
+bearbeitet; die P3-Befunde bleiben außerhalb dieses Auftrags.
+
+- P2-1: In `abgleich.py` prüft `verletzungen` bestehende Verknüpfungen nur auf
+  Betrag, Währung und Zahlungsrichtung. `abgleichen` sucht dafür ausschließlich
+  den bereits verknüpften Beleg. Gegenseitige Verknüpfung und Mehrfachverwendung
+  bleiben geprüft, einschließlich mehrerer Belege mit demselben Umsatzverweis.
+  Neue Vorschläge müssen weiterhin sämtliche strengen Regeln erfüllen.
+  `abschluss.py` kann unverändert den Status `BEREITS_ZUGEORDNET` auswerten.
+- P2-2: Bei Hinweisen entscheidet die kleinste Zahl verletzter Regeln:
+  eine bleibt in `unsichere_faelle`, mehrere ergeben `FEHLER` in `fehler`.
+  Ohne Hinweis bleibt es bei `KEIN_TREFFER`.
+- Je Befund genau ein neuer Test in `test_abgleich.py`: bestehende Zuordnung
+  trotz abweichendem Datum, Partner und Verwendungszweck samt Schutzfällen;
+  Listeneinteilung nach bestem Hinweis mit einer, mehreren oder ohne Fundstelle.
+  Beide Tests schlugen vor der Korrektur fehl und bestehen danach.
+
+Prüfungen mit der vorhandenen Projektumgebung, ohne Bytecode und pytest-Cache:
+Modul-Gate 63 bestanden, gesamte Testsuite 91 bestanden, Musterprofil 0 Fehler
+und 0 Warnungen, Leak-Check 0 Treffer. `git diff --check` ohne Befund.
+Keine gemeinsamen Dateien geändert und kein Commit erstellt.
+
+Abschluss-Check ausgeführt: OFFEN sind die beauftragten uncommitteten Änderungen
+und der bereits vorhandene, nicht nach `origin/main` übernommene Commit `2d7ceab`.
+Commit und Merge sind nicht Bestandteil dieses Auftrags. UNGEPRÜFT bleiben
+Remote-CI und der fremde Kickoff zu Schritt 2; Fetch und Remote-Abfragen wurden
+für den Check technisch gesperrt. Regelprüfung erfolgreich. gbrain ist nicht
+verfügbar; lokale Vorgaben und Originalquellen wurden gelesen, eine zusätzliche
+Aktualitätsprüfung über gbrain war nicht möglich. Kein Handlungsbedarf
+innerhalb dieses Korrekturauftrags.

@@ -79,18 +79,18 @@ def validiere(zeilen, art):
     return gültig, fehler
 
 
-def verletzungen(u, b):
+def verletzungen(u, b, bestehend=False):
     gründe = []
     if abs(betrag(u['betrag'])) != betrag(b['betrag']):
         gründe.append('Bruttobetrag abweichend')
     if u['währung'] != b['währung']:
         gründe.append('Währung abweichend')
-    if abs((datum(u['datum']) - datum(b['datum'])).days) > 3:
+    if not bestehend and abs((datum(u['datum']) - datum(b['datum'])).days) > 3:
         gründe.append('Datum außerhalb ±3 Tage')
     nummer = re.escape(b['rechnungsnummer'])
-    if not re.search(r'(?<![\w/-])' + nummer + r'(?![\w/-])', u['verwendungszweck'], re.I):
+    if not bestehend and not re.search(r'(?<![\w/-])' + nummer + r'(?![\w/-])', u['verwendungszweck'], re.I):
         gründe.append('Rechnungsnummer nicht vollständig im Verwendungszweck')
-    if normal(u['partner']) != normal(b['partner']):
+    if not bestehend and normal(u['partner']) != normal(b['partner']):
         gründe.append('Geschäftspartner abweichend')
     if ('eingang' if betrag(u['betrag']) > 0 else 'ausgang') != b['richtung']:
         gründe.append('Zahlungsrichtung abweichend')
@@ -105,8 +105,12 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
     bank, fehler_bank = validiere(umsätze, 'bank')
     dokumente, fehler_belege = validiere(belege, 'beleg')
     ergebnis = {'sichere_buchungen': [], 'unsichere_faelle': [], 'fehler': fehler_bank + fehler_belege}
-    kandidaten = {u['id']: [b for b in dokumente if not verletzungen(u, b)] for u in bank}
+    # Bestehende Verknüpfungen nur auf Betrag, Währung und Richtung prüfen.
+    kandidaten = {u['id']: [b for b in dokumente
+                           if (not u['beleg_id'] or b['id'] == u['beleg_id'])
+                           and not verletzungen(u, b, bestehend=bool(u['beleg_id']))] for u in bank}
     nutzung = Counter(b['id'] for liste in kandidaten.values() for b in liste)
+    rückverweise = Counter(b.get('umsatz_id') for b in belege if b.get('umsatz_id'))
     # Auch schon verknüpfte oder ungültige Zeilen reservieren ihren Beleg.
     reserviert = {}
     for u in umsätze:
@@ -127,6 +131,7 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
             b = treffer[0]
             zeile['beleg_id'] = b['id']
             konflikt = (nutzung[b['id']] != 1 or reserviert.get(b['id'], set()) - {u['id']}
+                        or rückverweise[u['id']] > 1
                         or b['umsatz_id'] not in ('', u['id'])
                         or u['beleg_id'] not in ('', b['id'])
                         or bool(u['beleg_id']) != bool(b['umsatz_id'])
@@ -155,6 +160,9 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
                         or b['rechnungsnummer'].casefold() in u['verwendungszweck'].casefold()]
             if hinweise:
                 zeile['grund'] = ' | '.join(b['id'] + ': ' + ', '.join(verletzungen(u, b)) for b in hinweise)
+                if min(len(verletzungen(u, b)) for b in hinweise) > 1:
+                    ziel = 'fehler'
+                    zeile['status'] = 'FEHLER'
             else:
                 ziel = 'fehler'
                 zeile.update(status='KEIN_TREFFER', grund='Kein belegbarer Treffer im Export; Beschaffung prüfen')
