@@ -326,3 +326,12 @@ def test_server_liefert_agent_import_und_ohne_datei_404(tmp_path, monkeypatch):
     assert b'Cross-Origin-Resource-Policy: same-origin' in antwort
     assert b'403 Forbidden' in anfrage('fremde-seite.invalid')
     assert b'501 Unsupported method' in anfrage(methode='POST')
+
+
+def test_planjahre_in_python_und_app_gleich():
+    import re
+    ts = (Path(__file__).resolve().parents[3] / 'apps/rechner/src/lib/tax/estimate2026.ts').read_text(encoding='utf-8')
+    jahre = [int(j) for j in re.search(r'export const PLANJAHRE = \[([^\]]+)\]', ts)[1].split(',')]
+    assert modul('agent_import').PLANJAHRE == (min(jahre), max(jahre))
+    v = modul('vorbelegung')
+    assert (v.PLANJAHR_MIN, v.PLANJAHR_MAX) == (min(jahre), max(jahre))

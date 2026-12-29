@@ -62,7 +62,9 @@ export default function Page() {
   const [step1Open, setStep1Open] = usePersistedState<boolean>('bkStep1Open', true, (v) => typeof v === 'boolean')
   const [step2Open, setStep2Open] = usePersistedState<boolean>('bkStep2Open', false, (v) => typeof v === 'boolean')
   const [step3Open, setStep3Open] = usePersistedState<boolean>('bkStep3Open', false, (v) => typeof v === 'boolean')
+  // Köpfe schalten weiter unabhängig; die Leiste markiert den ersten offenen Schritt und führt exklusiv.
   const currentStep = step1Open ? 1 : step2Open ? 2 : step3Open ? 3 : null
+  const nextStep = currentStep === null ? 1 : currentStep < 3 ? (currentStep + 1) as 2 | 3 : null
   const goToStep = (step: 1 | 2 | 3) => {
     setStep1Open(step === 1)
     setStep2Open(step === 2)
@@ -151,8 +153,8 @@ export default function Page() {
               return <button key={step} type="button" aria-current={currentStep === step ? 'step' : undefined}
                 onClick={() => goToStep(step)}>{step}. {label}</button>
             })}
-            {step1Open && <button type="button" onClick={() => goToStep(2)}>
-              Weiter zu Schritt 2 <ArrowRight size={15} aria-hidden />
+            {nextStep && <button type="button" onClick={() => goToStep(nextStep)}>
+              {currentStep === null ? 'Zu' : 'Weiter zu'} Schritt {nextStep} <ArrowRight size={15} aria-hidden />
             </button>}
           </nav>
 
@@ -163,8 +165,8 @@ export default function Page() {
               role="button"
               tabIndex={0}
               aria-expanded={step1Open}
-              onClick={() => step1Open ? setStep1Open(false) : goToStep(1)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step1Open ? setStep1Open(false) : goToStep(1) } }}
+              onClick={() => setStep1Open((o) => !o)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStep1Open((o) => !o) } }}
               style={{
                 display: 'flex', alignItems: 'flex-start', gap: 12,
                 padding: '12px 16px', cursor: 'pointer',
@@ -311,8 +313,8 @@ export default function Page() {
               role="button"
               tabIndex={0}
               aria-expanded={step2Open}
-              onClick={() => step2Open ? setStep2Open(false) : goToStep(2)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step2Open ? setStep2Open(false) : goToStep(2) } }}
+              onClick={() => setStep2Open((o) => !o)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStep2Open((o) => !o) } }}
               style={{
                 display: 'flex', alignItems: 'flex-start', gap: 12,
                 padding: '12px 16px', cursor: 'pointer',
@@ -433,8 +435,8 @@ export default function Page() {
               role="button"
               tabIndex={0}
               aria-expanded={step3Open}
-              onClick={() => step3Open ? setStep3Open(false) : goToStep(3)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step3Open ? setStep3Open(false) : goToStep(3) } }}
+              onClick={() => setStep3Open((o) => !o)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStep3Open((o) => !o) } }}
               style={{
                 display: 'flex', alignItems: 'flex-start', gap: 12,
                 padding: '12px 16px', cursor: 'pointer',

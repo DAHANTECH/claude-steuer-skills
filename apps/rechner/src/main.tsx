@@ -11,7 +11,7 @@ import { AppShell } from './app/layout/AppShell'
 import { Topbar } from './app/layout/Topbar'
 import { AgentImportDialog } from './app/layout/AgentImportDialog'
 import { ThemeProvider } from './app/providers/ThemeProvider'
-import { ladeAgentImport } from './lib/agentImport'
+import { ladeAgentImport, merkeAgentImport } from './lib/agentImport'
 import { setzeTarifjahr } from './lib/tax/estimate2026'
 import './styles/globals.css'
 const query = new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}})
@@ -23,7 +23,6 @@ function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:s
   const [agentImport, setAgentImport] = useState(agentAngebot)
   const [agentOpen, setAgentOpen] = useState(false)
   async function reloadAgent() {
-    setAgentImport(null)
     const data = await ladeAgentImport()
     setAgentImport(data)
     return data !== null
@@ -32,7 +31,7 @@ function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:s
     <span>Import vom KI-Agenten verfügbar</span>
     <button type="button" onClick={() => {
       if (!window.confirm('Import vom KI-Agenten übernehmen? Enthaltene Felder und Kostenlisten ersetzen bestehende Werte. Vorher bei Bedarf exportieren.')) return
-      try { vorbelegen(agentImport); location.reload() } catch (error) { setMessage(String(error)); setAgentOpen(false) }
+      try { vorbelegen(agentImport); merkeAgentImport(agentImport); location.reload() } catch (error) { setMessage(String(error)); setAgentOpen(false) }
     }}>Import übernehmen</button>
     <details><summary>Werte ansehen</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(agentImport,null,2)}</pre></details>
   </div>

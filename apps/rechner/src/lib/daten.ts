@@ -40,7 +40,9 @@ export function prüfeVorbelegung(v: unknown): Vorbelegung {
   }
   return v as Vorbelegung
 }
-export function hatDaten(): boolean { return Object.keys(localStorage).some(k => k.startsWith(PREFIX) && ![PREFIX+'theme',PREFIX+'accent'].includes(k)) }
+/** Geräteeinstellungen: keine Rechnerdaten, nicht exportiert, beim Import erhalten. */
+export const GERÄTESCHLÜSSEL = [PREFIX+'theme', PREFIX+'accent', PREFIX+'agent-import-übernommen']
+export function hatDaten(): boolean { return Object.keys(localStorage).some(k => k.startsWith(PREFIX) && !GERÄTESCHLÜSSEL.includes(k)) }
 export function vorbelegen(raw: unknown): void {
   const v = prüfeVorbelegung(raw), jahr = v.jahr ?? 2026
   // Der Fixkostenrechner führt Monatswerte nur bis 2026; für spätere Planjahre ist 2026 die Kostenbasis.
@@ -81,13 +83,13 @@ export function vorbelegen(raw: unknown): void {
 }
 export function exportDaten() {
   const werte: Record<string,string> = {}
-  for (let i=0;i<localStorage.length;i++) { const k=localStorage.key(i)!; if (k.startsWith(PREFIX)) werte[k]=localStorage.getItem(k)! }
+  for (let i=0;i<localStorage.length;i++) { const k=localStorage.key(i)!; if (k.startsWith(PREFIX) && !GERÄTESCHLÜSSEL.includes(k)) werte[k]=localStorage.getItem(k)! }
   return { format:'steuer-rechner', version:1, werte }
 }
 export function importDaten(raw: unknown): void {
   if (!objekt(raw) || raw.format !== 'steuer-rechner' || raw.version !== 1 || !objekt(raw.werte)) throw new Error('Kein unterstützter Rechner-Export (Version 1).')
   sicher(raw)
-  const next = raw.werte
+  const next = Object.fromEntries(Object.entries(raw.werte).filter(([k]) => !GERÄTESCHLÜSSEL.includes(k)))
   for (const [k,v] of Object.entries(next)) {
     if (!k.startsWith(PREFIX) || typeof v !== 'string') throw new Error('Ungültiger Speichereintrag')
     if (v.length > 10_000_000) throw new Error('Speichereintrag zu groß')

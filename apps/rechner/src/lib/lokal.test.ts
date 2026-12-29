@@ -160,6 +160,14 @@ it('verwendet neutrale neue Platzhalter für Kosten und Gewinn', () => {
   expect(kern).toContain('placeholder="8.000"')
 })
 
+it('exportiert Geräteeinstellungen nicht und erhält sie beim Import', () => {
+  localStorage.setItem(PREFIX+'theme', 'dark')
+  localStorage.setItem(PREFIX+'daten', '{}')
+  expect(Object.keys(exportDaten().werte)).not.toContain(PREFIX+'theme')
+  importDaten({format:'steuer-rechner',version:1,werte:{[PREFIX+'theme']:'light',[PREFIX+'daten']:'{}'}})
+  expect(localStorage.getItem(PREFIX+'theme')).toBe('dark')
+  localStorage.removeItem(PREFIX+'theme')
+})
 it('zählt reine Darstellungseinstellungen nicht als Rechnerdaten', () => {
   localStorage.setItem(PREFIX+'theme', 'dark')
   localStorage.setItem(PREFIX+'accent', 'teal')
