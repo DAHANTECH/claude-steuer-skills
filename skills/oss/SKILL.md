@@ -54,7 +54,7 @@ fehlende Quelle so ersetzen. Erstattungen/Berichtigungen gehören nicht in diese
 
 ## Ablauf
 
-1. `python scripts/oss.py --zeitraum 2026-Q3` prüft nur. Mit `--datei eigene-laenderliste.json`
+1. `python "${CLAUDE_SKILL_DIR}/scripts/oss.py" --zeitraum 2026-Q3` prüft nur. Mit `--datei eigene-laenderliste.json`
    die eigene Datei verwenden. Fehlende Angaben führen zu ABBRUCH ohne Ausgabe.
 2. Nach Prüfung denselben Aufruf mit `--ausführen`: nur lokale Datei
    `daten_pfad('oss', <zeitraum>, 'eintragung.json')`. Bestehender Zielordner wird nicht überschrieben.

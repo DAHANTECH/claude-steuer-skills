@@ -23,6 +23,9 @@ skills/<modul>/
   Drive-IDs oder Pfade fest im Code.
 - **Speicherorte:** Profil über `profil.profil_pfad()`, Belege, Exporte und Zustände nur unter
   `profil.daten_pfad(...)`. Programme nehmen `--profil` als Argument, Standard `profil_pfad()`.
+- **Aufrufe in `SKILL.md`:** eigene Skripte als `python "${CLAUDE_SKILL_DIR}/scripts/x.py"`, gemeinsame als
+  `python "${CLAUDE_PLUGIN_ROOT}/scripts/profil.py"`. `python` meint den Interpreter aus der Einrichtung
+  (`~/Steuer-Skills/.venv`). Claude Code ersetzt die beiden Variablen beim Laden des Skills.
 - **Kernfelder** (person, firma, steuer, verkauf, systeme, werkzeuge, empfehlungen) liest ein Modul
   nur. Eigene Einstellungen gehören in `module.<modul>`.
 - **Gemeinsame Dateien nicht ändern:** `profil/`, `scripts/`, `README.md`, `CLAUDE.md`, `docs/PLAN.md`,

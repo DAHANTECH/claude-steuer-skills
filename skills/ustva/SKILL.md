@@ -73,7 +73,7 @@ Das Modul importiert keinen Code aus `steuerpaket-de`. JSON ist der einzige Übe
 2. Aus dem Skill-Ordner aufrufen:
 
    ```bash
-   python scripts/ustva_xml.py --zeitraum 2026-09
+   python "${CLAUDE_SKILL_DIR}/scripts/ustva_xml.py" --zeitraum 2026-09
    ```
 
    Ohne `--ausführen` entstehen ausschließlich

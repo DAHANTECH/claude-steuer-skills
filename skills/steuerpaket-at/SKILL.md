@@ -71,7 +71,7 @@ Je Steuersatz kaufmännisch auf Cent runden, danach addieren; unabhängigen Soll
 
 ## Ablauf
 
-1. `python scripts/uva_at.py --zeitraum 2026-Q3` prüft nur; jede fehlende Angabe führt zum
+1. `python "${CLAUDE_SKILL_DIR}/scripts/uva_at.py" --zeitraum 2026-Q3` prüft nur; jede fehlende Angabe führt zum
    ABBRUCH ohne neue Datei. Mit `--ausführen` entsteht ausschließlich
    `daten_pfad('steuerpaket-at', <zeitraum>, 'entwurf', 'eintragung.json')`.
    Bestehender Entwurfsordner wird nicht überschrieben.

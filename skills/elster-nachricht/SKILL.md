@@ -39,7 +39,7 @@ Für sachliche Mitteilungen, zu denen kein spezielles ELSTER-Formular vorgesehen
 2. Vom Skill-Ordner aufrufen:
 
    ```bash
-   python scripts/nachricht.py --fall mitteilung --textdatei nachricht.txt --ohne-anlagen --keine-antwort
+   python "${CLAUDE_SKILL_DIR}/scripts/nachricht.py" --fall mitteilung --textdatei nachricht.txt --ohne-anlagen --keine-antwort
    ```
 
    Anlagen alternativ wiederholt mit `--anlage` angeben. Erwartete Antwort:

@@ -66,7 +66,7 @@ ist `leistungen_monatlich: true` nach Prüfung des § 18a Abs. 3 erforderlich.
 
 ## Ablauf
 
-1. `python scripts/zm.py --zeitraum 2026-Q3 --datei positionen.json`: nur prüfen.
+1. `python "${CLAUDE_SKILL_DIR}/scripts/zm.py" --zeitraum 2026-Q3 --datei positionen.json`: nur prüfen.
 2. Mit `--ausführen` wird nur `daten_pfad('zm', <zeitraum>, 'eintragung.json')` gespeichert.
    Bestehende Ausgabeordner bleiben unangetastet. Keine Portalfunktion im Skript.
 3. L-Beträge gegen deutsche Kz 41 und S-Beträge gegen Kz 21 **vor Rundung** abstimmen.

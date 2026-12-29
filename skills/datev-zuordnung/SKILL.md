@@ -86,7 +86,7 @@ abstimmen, um Einnahmen nicht doppelt zu erfassen. Steuerzahlungen nicht als Rec
 Vom Skill-Ordner aus, mit den eigenen Eingabepfaden:
 
 ```bash
-python scripts/abgleich.py --profil "$STEUER_SKILLS_PROFIL" \
+python "${CLAUDE_SKILL_DIR}/scripts/abgleich.py" --profil "$STEUER_SKILLS_PROFIL" \
   --umsätze "$STEUER_SKILLS_DATEN/umsatzexport.csv" \
   --belege "$STEUER_SKILLS_DATEN/belegexport.csv"
 ```

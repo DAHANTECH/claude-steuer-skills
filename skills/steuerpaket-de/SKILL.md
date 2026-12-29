@@ -92,9 +92,9 @@ der tatsächliche Vorsteueranspruch ist anhand der Rechnung und Verwendung zu be
 4. Aus der Repository-Wurzel ausführen:
 
    ```bash
-   python skills/steuerpaket-de/scripts/steuerpaket.py --zeitraum 2026-11 --profil profil/profil.yaml
+   python "${CLAUDE_PLUGIN_ROOT}/skills/steuerpaket-de/scripts/steuerpaket.py" --zeitraum 2026-11
    # Quartalsprofil: turnus und steuer.ustva_turnus auf vierteljährlich einstellen.
-   python skills/steuerpaket-de/scripts/steuerpaket.py --zeitraum 2026-Q4 --profil profil/profil.yaml
+   python "${CLAUDE_PLUGIN_ROOT}/skills/steuerpaket-de/scripts/steuerpaket.py" --zeitraum 2026-Q4
    ```
 
    Optional `--ziel <eigener-Ausgabeordner>`. Standard ist `daten_pfad('steuerpaket', zeitraum)`.

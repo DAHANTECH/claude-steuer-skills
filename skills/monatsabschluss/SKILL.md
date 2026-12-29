@@ -66,7 +66,7 @@ nicht nochmals als Verkauf zählen. Für gemischte Währungen den Abschluss manu
 5. Vom Skill-Ordner aus den lokalen Monatsbericht erzeugen:
 
 ```bash
-python scripts/abschluss.py JJJJ-MM --profil "$STEUER_SKILLS_PROFIL" \
+python "${CLAUDE_SKILL_DIR}/scripts/abschluss.py" JJJJ-MM --profil "$STEUER_SKILLS_PROFIL" \
   --umsätze "$STEUER_SKILLS_DATEN/umsatzexport.csv" \
   --belege "$STEUER_SKILLS_DATEN/belegexport.csv" \
   --nachweis "$STEUER_SKILLS_DATEN/monatsnachweis.json"

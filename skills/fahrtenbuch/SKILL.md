@@ -66,7 +66,7 @@ eigene Zugangsdaten nur als Umgebungsvariable oder Secret anlegen, niemals im Pr
 3. Vom Skill-Ordner aus zuerst Probelauf, mit eigenen Zeiträumen und Dateinamen:
 
    ```bash
-   python scripts/driversnote.py fahrten/export.xlsx --von 2026-01-01 --bis 2026-12-31 --ziel fahrten/auswertung.json
+   python "${CLAUDE_SKILL_DIR}/scripts/driversnote.py" fahrten/export.xlsx --von 2026-01-01 --bis 2026-12-31 --ziel fahrten/auswertung.json
    ```
 
    Bei Firmenwagen ergänzen: `--kosten fahrten/jahreskosten.json --vollständig`.

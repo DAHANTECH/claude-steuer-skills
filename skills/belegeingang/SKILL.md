@@ -210,10 +210,10 @@ Kein täglicher Versand per flüchtigem Cache, kein Status in einem öffentliche
 Aus der Paketwurzel, Pfade relativ zu diesem Skill:
 
 ```bash
-python skills/belegeingang/scripts/sortieren.py
-python skills/belegeingang/scripts/sortieren.py --ausführen
-python skills/belegeingang/scripts/datev_upload.py --ab JJJJ-MM
-python skills/belegeingang/scripts/datev_upload.py --ab JJJJ-MM --ausführen
+python "${CLAUDE_PLUGIN_ROOT}/skills/belegeingang/scripts/sortieren.py"
+python "${CLAUDE_PLUGIN_ROOT}/skills/belegeingang/scripts/sortieren.py" --ausführen
+python "${CLAUDE_PLUGIN_ROOT}/skills/belegeingang/scripts/datev_upload.py" --ab JJJJ-MM
+python "${CLAUDE_PLUGIN_ROOT}/skills/belegeingang/scripts/datev_upload.py" --ab JJJJ-MM --ausführen
 ```
 
 `JJJJ-MM` durch den geprüften Startmonat ersetzen. Nach der ersten Ausführung kann `--ab` entfallen.
@@ -286,8 +286,8 @@ Prüfung aus der Paketwurzel:
 ```bash
 python -m pytest -q skills/belegeingang && node --test skills/belegeingang/vorlagen/
 python -m pytest -q
-python scripts/profil.py --musterfirma
-python scripts/leak_check.py
+python "${CLAUDE_PLUGIN_ROOT}/scripts/profil.py" --musterfirma
+python "${CLAUDE_PLUGIN_ROOT}/scripts/leak_check.py"
 ```
 
 `vorlagen/package.json` dient ausschließlich als Einstieg für den vorgegebenen Node-Verzeichnisaufruf.
