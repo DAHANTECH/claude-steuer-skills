@@ -41,10 +41,10 @@ def vorbereiten(daten, p):
         turnus = einstellung.get('turnus')
     if not isinstance(nummer, str) or not re.fullmatch(r'[0-9]{9}', nummer) or not isinstance(finanzamt, str) or not finanzamt.strip():
         raise ValueError('Österreichische Steuernummer (neun Ziffern) und Finanzamt aus Profil erforderlich')
-    match = re.fullmatch(r'2026-(0[1-9]|1[0-2]|Q[1-4])', daten.get('zeitraum', ''))
-    if not match:
-        raise ValueError('Unterstützt: U30 2026, Zeitraum JJJJ-MM oder JJJJ-Q1 bis Q4')
-    teil = match[1]
+    match = re.fullmatch(r'([0-9]{4})-(0[1-9]|1[0-2]|Q[1-4])', daten.get('zeitraum', ''))
+    if not match or int(match[1]) < 2026:
+        raise ValueError('Unterstützt: U30 ab 2026, Zeitraum JJJJ-MM oder JJJJ-Q1 bis Q4')
+    jahr, teil = int(match[1]), match[2]
     if turnus != ('vierteljährlich' if teil.startswith('Q') else 'monatlich'):
         raise ValueError('Zeitraum passt nicht zum österreichischen Meldeturnus')
     if daten.get('abgrenzung_geprüft') is not True:
@@ -62,7 +62,7 @@ def vorbereiten(daten, p):
     if werte['095'] != zahllast:
         raise ValueError(f'Kz 095 stimmt nicht mit Gegenrechnung überein (Soll {zahllast:.2f})')
     monat = int(teil[1]) * 3 if teil.startswith('Q') else int(teil)
-    frist = date(2026 + (monat > 10), (monat + 1) % 12 + 1, 15)
+    frist = date(jahr + (monat > 10), (monat + 1) % 12 + 1, 15)
     return {'status': 'ENTWURF, NICHT ÜBERMITTELT', 'zeitraum': daten['zeitraum'],
             'firma': firma['name'], 'steuernummer': nummer, 'finanzamt': finanzamt,
             'kennzahlen': k, 'steuer_je_bemessungsgrundlage': {nr: f'{w:.2f}' for nr, w in steuern.items()},
@@ -81,7 +81,8 @@ def main(argv=None):
     parser.add_argument('--ausführen', action='store_true', help='Nur lokale Eintragungsliste speichern')
     args = parser.parse_args(argv)
     try:
-        if not re.fullmatch(r'2026-(0[1-9]|1[0-2]|Q[1-4])', args.zeitraum):
+        match = re.fullmatch(r'([0-9]{4})-(0[1-9]|1[0-2]|Q[1-4])', args.zeitraum)
+        if not match or int(match[1]) < 2026:
             raise ValueError('Ungültiger Zeitraum')
         datei = profilwerkzeug.daten_pfad('steuerpaket-at', args.zeitraum, 'kennzahlen.json')
         daten = json.loads(datei.read_text(encoding='utf-8'))

@@ -172,7 +172,7 @@ def test_fehlerhafte_eingabe_schreibt_nichts(tmp_path, monkeypatch, daten, p):
     assert not (tmp_path / 'ustva').exists()
 
 
-@pytest.mark.parametrize('zeitraum', ['../../fremd', '2026-13', '2026-Q5', '2027-01'])
+@pytest.mark.parametrize('zeitraum', ['../../fremd', '2026-13', '2026-Q5', '2025-01'])
 def test_zeitraum_verhindert_falsche_dateipfade(tmp_path, monkeypatch, zeitraum):
     monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
     assert m.main(['--zeitraum', zeitraum]) == 2
@@ -231,3 +231,54 @@ def test_oss_bruttopreis_rundung_mit_gruppendifferenz(p):
     daten['oss'][0]['steuer'] = '1.68'
     with pytest.raises(ValueError, match='Steuer stimmt nicht'):
         oss.vorbereiten(daten, p)
+
+
+@pytest.mark.parametrize('zeitraum,teil', [('2027-01', '01'), ('2028-Q4', '44')])
+def test_ustva_folgejahre_mit_jahresnamespace_und_prüfhinweis(daten, p, zeitraum, teil):
+    daten['zeitraum'] = zeitraum
+    p['steuer']['ustva_turnus'] = 'vierteljährlich' if 'Q' in zeitraum else 'monatlich'
+    xml, bericht = m.erzeuge(daten, p)
+    wurzel = ET.fromstring(xml)
+    jahr = zeitraum[:4]
+    ns = {'u': f'http://finkonsens.de/elster/elsteranmeldung/ustva/v{jahr}'}
+    assert wurzel.tag == '{' + ns['u'] + '}Anmeldungssteuern'
+    assert wurzel.attrib['version'] == jahr
+    assert wurzel.find('.//u:Jahr', ns).text == jahr
+    assert wurzel.find('.//u:Zeitraum', ns).text == teil
+    assert 'Kennzahlen und Schema des Jahres prüfen' in bericht['prüfhinweise']
+
+
+@pytest.mark.parametrize('zeitraum,frist', [
+    ('2027-01', '2027-03-15'), ('2027-11', '2028-01-15'), ('2028-Q4', '2029-02-15'),
+    ('2025-01', None)])
+def test_at_jahresgrenze_und_folgejahresfristen(tmp_path, monkeypatch, p, zeitraum, frist):
+    datei = DATEI.parents[2] / 'steuerpaket-at' / 'scripts' / 'uva_at.py'
+    spec = importlib.util.spec_from_file_location('at_folgejahre', datei)
+    at = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(at)
+    p['verkauf']['auslandsregistrierungen'] = ['AT']
+    p['module']['steuerpaket-at'] = {
+        'steuernummer': '999999999', 'finanzamt': 'Finanzamt Test',
+        'turnus': 'vierteljährlich' if 'Q' in zeitraum else 'monatlich'}
+    daten = {'zeitraum': zeitraum, 'abgrenzung_geprüft': True,
+             'kennzahlen': {nr: '0.00' for nr in at.PFLICHT}}
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    profil = tmp_path / 'profil.yaml'
+    profil.write_text(yaml.safe_dump(p), encoding='utf-8')
+    eingabe = tmp_path / 'steuerpaket-at' / zeitraum
+    eingabe.mkdir(parents=True)
+    (eingabe / 'kennzahlen.json').write_text(json.dumps(daten), encoding='utf-8')
+    args = ['--profil', str(profil), '--zeitraum', zeitraum, '--ausführen']
+    if frist is None:
+        with pytest.raises(ValueError, match='Zeitraum'):
+            at.vorbereiten(daten, p)
+        assert at.main(args) == 2
+        assert not (eingabe / 'entwurf').exists()
+    else:
+        assert at.main(args) == 0
+        ergebnis = json.loads((eingabe / 'entwurf' / 'eintragung.json').read_text())
+        assert ergebnis['zeitraum'] == zeitraum
+        assert ergebnis['grundfrist'] == frist
+        daten['kennzahlen']['124'] = '0.00'
+        with pytest.raises(ValueError, match='Sonderfälle gesperrt'):
+            at.vorbereiten(daten, p)

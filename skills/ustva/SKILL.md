@@ -7,7 +7,7 @@ description: "UStVA, Umsatzsteuer-Voranmeldung, ELSTER-XML, Voranmeldung bericht
 
 ## Wann verwenden
 
-Für deutsche Voranmeldungen 2026 mit den unten aufgeführten Kennzahlen. Die XML übersetzt
+Für deutsche Voranmeldungen ab 2026 mit den unten aufgeführten Kennzahlen. Die XML übersetzt
 geprüfte Steuerpaket-Summen; sie ersetzt weder Buchführung noch Belegprüfung.
 Bei fehlenden Eingaben: ABBRUCH mit Grund, keine Ersatzwerte und keine Ausgabedatei.
 
@@ -51,8 +51,8 @@ Eingabe ist genau `daten_pfad('steuerpaket', <zeitraum>, 'kennzahlen.json')`, UT
 }
 ```
 
-Alle Beispielwerte sind erfunden. Zeitraum `JJJJ-MM` oder `JJJJ-Q1` bis `JJJJ-Q4`, derzeit
-nur 2026. Kennzahlschlüssel sind Texte ohne `Kz`; Beträge ebenfalls Texte, Dezimalpunkt und
+Alle Beispielwerte sind erfunden. Zeitraum `JJJJ-MM` oder `JJJJ-Q1` bis `JJJJ-Q4`, Jahre
+ab 2026. Kennzahlschlüssel sind Texte ohne `Kz`; Beträge ebenfalls Texte, Dezimalpunkt und
 exakt zwei Nachkommastellen, keine Tausendertrennzeichen. Bemessungsgrundlagen bereits
 **nach Summierung je Kennzahl auf volle Euro abgeschnitten**, daher `.00`. Steuerbeträge
 behalten Cent. Keine Rundung einzelner Belege im XML-Modul.
@@ -153,7 +153,8 @@ gilt (§ 48 Abs. 4), nicht automatisch immer Dezember. Antrag und Zahlung getren
 ## Grenzen
 
 Keine eigenen Portalskripte, keine Übermittlung, keine Bankzahlung, keine Belegabrufe.
-Nur 2026 und die genannten Kennzahlen; Kleinunternehmer-Sonderanmeldungen, komplexe
+Jahre ab 2026 und die genannten Kennzahlen; für spätere Jahre enthält der Bericht den Hinweis
+„Kennzahlen und Schema des Jahres prüfen“. Kleinunternehmer-Sonderanmeldungen, komplexe
 Anschriften/Hausnummernzusätze und weitere Sonderfälle werden gesperrt. Die Quelle enthält
 kein amtliches XSD; Strukturtests ersetzen keinen Importtest im aktuellen Portal. Die
 steuernde Sitzung übernimmt die Sichtprüfung. Nicht belegte Importvarianten erst prüfen.

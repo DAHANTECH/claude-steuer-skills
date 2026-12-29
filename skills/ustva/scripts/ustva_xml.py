@@ -25,11 +25,11 @@ def betrag(wert):
 
 
 def periode(wert):
-    treffer = re.fullmatch(r'2026-(0[1-9]|1[0-2]|Q[1-4])', wert or '')
-    if not treffer:
-        raise ValueError('Unterstützt: 2026-MM oder 2026-Q1 bis Q4; anderes Jahr erst prüfen')
-    teil = treffer[1]
-    return '2026', str(40 + int(teil[1])) if teil.startswith('Q') else teil
+    treffer = re.fullmatch(r'([0-9]{4})-(0[1-9]|1[0-2]|Q[1-4])', wert or '')
+    if not treffer or int(treffer[1]) < 2026:
+        raise ValueError('Unterstützt: JJJJ-MM oder JJJJ-Q1 bis Q4, Jahre ab 2026')
+    jahr, teil = treffer.groups()
+    return jahr, str(40 + int(teil[1])) if teil.startswith('Q') else teil
 
 
 def stammdaten(p):
@@ -81,6 +81,8 @@ def prüfe_kennzahlen(daten, p):
     if werte.get('39', 0) < 0:
         raise ValueError('Kz 39 darf nicht negativ sein')
     hinweise = []
+    if int(jahr) > 2026:
+        hinweise.append('Kennzahlen und Schema des Jahres prüfen')
     for basis, steuer in (('46', '47'), ('84', '85')):
         if (basis in werte) != (steuer in werte):
             raise ValueError(f'Kz {basis}/{steuer} müssen paarweise vorliegen')
