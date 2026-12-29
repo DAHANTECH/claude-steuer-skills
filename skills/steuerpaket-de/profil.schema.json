@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "module.steuerpaket-de",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "turnus",
+    "belegexport",
+    "vorsteuer_ausnahmen"
+  ],
+  "properties": {
+    "turnus": {
+      "enum": [
+        "monatlich",
+        "vierteljährlich"
+      ]
+    },
+    "belegexport": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relativer Pfad unter daten_pfad(); kein Verlassen durch .. oder Symlinks."
+    },
+    "vorsteuer_ausnahmen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feld",
+          "muster",
+          "satz",
+          "begründung",
+          "fundstelle"
+        ],
+        "properties": {
+          "feld": {
+            "enum": [
+              "partner",
+              "text"
+            ]
+          },
+          "muster": {
+            "type": "string",
+            "minLength": 1
+          },
+          "satz": {
+            "enum": [
+              "0",
+              "7",
+              "19",
+              "reverse-charge",
+              "privat"
+            ]
+          },
+          "begründung": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fundstelle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rc_fall": {
+            "enum": [
+              "eu-dienstleistung",
+              "drittland-dienstleistung"
+            ]
+          },
+          "rc_satz": {
+            "enum": [
+              "7",
+              "19"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "satz": {
+                  "const": "reverse-charge"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "rc_fall",
+                "rc_satz"
+              ]
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "rc_fall"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "rc_satz"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "belegangaben": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "steuerdatum": {
+            "type": "string",
+            "format": "date"
+          },
+          "begründung": {
+            "type": "string",
+            "minLength": 1
+          },
+          "zahlungen": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "datum",
+                "betrag"
+              ],
+              "properties": {
+                "datum": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "betrag": {
+                  "type": "string",
+                  "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                }
+              }
+            }
+          },
+          "ausgangsart": {
+            "enum": [
+              "inland",
+              "eu-lieferung",
+              "eu-dienstleistung",
+              "oss"
+            ]
+          },
+          "ausgangssatz": {
+            "type": "string",
+            "pattern": "^(?:[0-9]|[12][0-9])(?:\\.\\d{1,2})?$"
+          }
+        }
+      },
+      "description": "Optionale Übersteuerungen je Beleg-ID. Ohne steuerdatum gilt das Rechnungsdatum; fehlende zahlungen sind unbekannt, nicht unbezahlt."
+    }
+  }
+}
