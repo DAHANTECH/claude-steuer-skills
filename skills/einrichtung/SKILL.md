@@ -141,11 +141,12 @@ Schema-Defaults nicht als Nutzerzustimmung behandeln, insbesondere bei Empfehlun
   Das deutsche Steuerpaket benötigt derzeit einen passenden DATEV-Export. Ohne diesen die
   Formatklärung als offen melden, keine automatische Anbindung an andere Programme versprechen.
 - `steuerpaket-at` nur bei Sitz AT oder eigener Registrierung AT; Verkauf nach AT allein reicht nicht.
-- `oss` nur bei ausdrücklich eingetragenem `verkauf.oss: true`.
-- `zm` bei Geschäftskunden und Verkauf ins EU-Ausland als **Prüfmodul** auswählen. Das Schema
+- `oss` nur bei Sitz DE und ausdrücklich eingetragenem `verkauf.oss: true`.
+- `zm` nur bei Sitz DE, Geschäftskunden und Verkauf ins EU-Ausland als **Prüfmodul** auswählen. Das Schema
   verknüpft Länder nicht mit Kundentypen: deshalb vor Nutzung nachweisen, welche Auslandsumsätze
   tatsächlich B2B sind. Auswahl ist keine Aussage über Meldepflicht oder zuständiges Portal;
-  auch bei Kleinunternehmern und AT-Profilen im Fachmodul prüfen, nie deutsches Recht übertragen.
+  auch bei Kleinunternehmern im Fachmodul prüfen. Bei Sitz AT beide Module nicht einschalten:
+  **OFFEN: OSS/ZM in AT über FinanzOnline nicht abgedeckt.**
 - `fahrtenbuch` nur bei betrieblicher Fahrzeugnutzung. Der vorhandene Rechner ist auf DE,
   Driversnote und einen Pkw begrenzt. Bei AT, Papier oder anderer App nur den Klärschritt nennen;
   keine Berechnung mit deutschen Sätzen starten und keine Kennung erfinden.

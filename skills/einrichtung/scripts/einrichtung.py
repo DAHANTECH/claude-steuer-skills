@@ -71,10 +71,10 @@ def module_für(profil):
             gewählt['ustva'] = 'Deutscher Sitz und eingetragener Voranmeldeturnus.'
     if firma.get('sitzland') == 'AT' or 'AT' in verkauf.get('auslandsregistrierungen', []):
         gewählt['steuerpaket-at'] = 'Sitz oder eigene steuerliche Registrierung in Österreich.'
-    if verkauf.get('oss') is True:
+    if firma.get('sitzland') == 'DE' and verkauf.get('oss') is True:
         gewählt['oss'] = 'OSS-Teilnahme ist ausdrücklich im Profil eingetragen.'
     eu_ausland = set(verkauf.get('verkaufsländer', [])) & profilwerkzeug.EU - {firma.get('sitzland')}
-    if 'b2b' in verkauf.get('kunden', []) and eu_ausland:
+    if firma.get('sitzland') == 'DE' and 'b2b' in verkauf.get('kunden', []) and eu_ausland:
         gewählt['zm'] = ('Geschäftskunden und EU-Auslandsverkauf im Profil; konkrete EU-B2B-Umsätze '
                          'und Meldepflicht noch prüfen (Länder und Kundentypen sind nicht verknüpft).')
     if systeme.get('buchhaltung') == 'datev_unternehmen_online':
@@ -135,6 +135,8 @@ def main(argv=None):
     if fehler:
         print('Module und nächste Schritte: zuerst Profilfehler beheben.')
         return 1
+    if profil['firma']['sitzland'] == 'AT':
+        print('OFFEN: OSS/ZM in AT über FinanzOnline nicht abgedeckt.')
     if profil['firma']['sitzland'] == 'DE' and profil['systeme']['buchhaltung'] != 'datev_unternehmen_online':
         print('OFFEN: steuerpaket-de: Format offen; ohne DATEV Unternehmen online nicht eingeschaltet. '
               'Exportformat zuerst klären.')

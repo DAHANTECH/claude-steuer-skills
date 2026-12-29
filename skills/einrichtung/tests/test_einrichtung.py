@@ -71,6 +71,23 @@ def test_stufe_eins_ohne_datev(muster):
     assert 'monatsabschluss' not in gewählt
 
 
+def test_at_mit_oss_und_eu_b2b_ohne_deutsche_meldemodule(muster, tmp_path):
+    profil = dienstleistung(muster)
+    profil['firma'].update(rechtsform='at_gmbh', sitzland='AT')
+    profil['firma'].pop('ust_idnr', None)
+    profil['steuer'].update(gewinnermittlung='bilanz', kleinunternehmer=False, ustva_turnus='monatlich')
+    profil['verkauf'].update(oss=True, kunden=['b2b'], verkaufsländer=['DE'])
+    gewählt = einrichtung.module_für(profil)
+    assert 'oss' not in gewählt
+    assert 'zm' not in gewählt
+    assert 'steuerpaket-at' in gewählt
+    ergebnis = cli(tmp_path, profil)
+    assert ergebnis.returncode == 0, ergebnis.stdout + ergebnis.stderr
+    assert 'OFFEN: OSS/ZM in AT über FinanzOnline nicht abgedeckt.' in ergebnis.stdout
+    assert '- oss:' not in ergebnis.stdout
+    assert '- zm:' not in ergebnis.stdout
+
+
 @pytest.mark.parametrize('stufe', [1, 2, 3])
 def test_automatik_erst_ab_stufe_zwei(muster, stufe):
     muster['werkzeuge']['stufe'] = stufe
