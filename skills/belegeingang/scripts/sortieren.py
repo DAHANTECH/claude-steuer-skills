@@ -50,12 +50,12 @@ def erkenne(text):
                 except (ValueError, KeyError):
                     kandidaten['datum'].add(None)
         nummer = re.search(
-            r'\b(?:Rechnungsnummer|Rechnungs[- ]?Nr\.?|Belegnummer|Invoice\s*(?:number|no\.?|#))'
-            r'\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9/._-]*)', zeile, re.I)
+            r'\b(?:(?:Rechnungsnummer|Rechnungs[- ]?Nr|Belegnummer|Invoice\s*(?:number|no))\b\.?|Invoice\s*#)'
+            r'\s*[:#]?\s*(?=[A-Za-z0-9/._-]*\d)([A-Za-z0-9][A-Za-z0-9/._-]*)', zeile, re.I)
         if nummer:
             kandidaten['nummer'].add(nummer[1])
         # Netto-/Zwischensummen und Restzahlungen sind kein Bruttobetrag.
-        if (re.search(r'\b(?:Gesamt(?:betrag|summe)?|Summe|Total|Grand total|Bruttobetrag)\b', zeile, re.I)
+        if (re.search(r'\b(?:Gesamt(?:betrag|summe)?|Summe|Total|Grand total|Bruttobetrag|Rechnungsbetrag|Endbetrag)\b', zeile, re.I)
                 and not re.search(r'netto|net\b|subtotal|sub.total|zwischen|rest|remaining', zeile, re.I)
                 and (not re.search(r'mwst|ust\b|umsatzsteuer|steuer|vat|tax|excl|exkl|ohne|zzgl', zeile, re.I)
                      or re.search(r'inkl|incl|brutto', zeile, re.I))):
@@ -119,7 +119,7 @@ def ausgeschlossen(meta, cfg):
                    for m in gmail['ausgeschlossene_betreff_muster']))
 
 
-def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}', inhalt=None):
+def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}', inhalt=None, eigene_firma=''):
     """Nur belegte Felder: JSON-Metadaten oder festes Eingangsformat, niemals Maildatum."""
     m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})_([^_]+)_(-?\d+[.,]\d{2}[A-Z]{3})_([^_]+)',
                      Path(name).stem)
@@ -140,6 +140,9 @@ def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}', inhalt=N
     if inhalt is not None and Path(name).suffix.lower() == '.pdf' and any(
             not werte.get(k) for k in ('datum', 'betrag', 'nummer', 'partner')):
         for k, v in pdf_metadaten(inhalt).items():
+            # Der eigene Firmenkopf kann zum Empfänger gehören; keinen Partner raten.
+            if k == 'partner' and ' '.join(v.casefold().split()) == ' '.join(eigene_firma.casefold().split()):
+                continue
             if not werte.get(k):
                 werte[k] = v
     datum = date.fromisoformat(str(werte.get('datum', '')))
@@ -372,7 +375,7 @@ def sperre(pfad, aktiv):
         pfad.unlink()
 
 
-def sortieren(ablage: Ablage, cfg, ausführen=False):
+def sortieren(ablage: Ablage, cfg, ausführen=False, eigene_firma=''):
     eingang = ablage.liste(cfg['eingang'])
     bestand = ablage.liste(cfg['monatsablage'], True)
     gesehen = {b.hash for b in bestand}
@@ -387,7 +390,7 @@ def sortieren(ablage: Ablage, cfg, ausführen=False):
             aktion['status'] = 'Dublette; bleibt im Eingang'
         else:
             try:
-                meta = metadaten(b.name, b.meta, cfg['benennung'], b.inhalt)
+                meta = metadaten(b.name, b.meta, cfg['benennung'], b.inhalt, eigene_firma)
             except (ValueError, TypeError):
                 aktion['status'] = 'prüfen: vollständige Belegmetadaten fehlen'
                 plan.append(aktion)
@@ -440,9 +443,11 @@ def prüfliste(plan, bereich, ausführen):
 def main():
     args = argumente(__doc__).parse_args()
     try:
-        cfg = einstellungen(lade(args.profil))
+        profil = lade(args.profil)
+        cfg = einstellungen(profil)
         with sperre(daten_pfad('belegeingang', 'sortieren.lock'), args.ausführen):
-            plan = sortieren(ablage_aus_profil(cfg, args.ausführen), cfg, args.ausführen)
+            plan = sortieren(ablage_aus_profil(cfg, args.ausführen), cfg, args.ausführen,
+                             eigene_firma=profil.get('firma', {}).get('name', ''))
             prüfliste(plan, 'sortieren', args.ausführen)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return 0

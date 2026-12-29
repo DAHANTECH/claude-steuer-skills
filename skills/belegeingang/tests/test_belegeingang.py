@@ -442,12 +442,49 @@ def test_erkenne_unsicheres_bleibt_offen(text, feld):
     assert feld not in s.erkenne(text)
 
 
-@pytest.mark.parametrize('text', [
-    'Summe MwSt 19%: 19,00 €\nRechnungsbetrag: 119,00 €',
-    'Total excl. VAT: 100.00 EUR\nAmount due: 119.00 EUR',
+@pytest.mark.parametrize('text,erwartet', [
+    ('Summe MwSt 19%: 19,00 €\nRechnungsbetrag: 119,00 €', '119,00EUR'),
+    ('Total excl. VAT: 100.00 EUR\nAmount due: 119.00 EUR', None),
 ])
-def test_steuer_und_nettosummen_sind_kein_bruttobetrag(text):
+def test_steuer_und_nettosummen_sind_kein_bruttobetrag(text, erwartet):
+    assert s.erkenne(text).get('betrag') == erwartet
+
+
+@pytest.mark.parametrize('beschriftung', ['Rechnungsbetrag', 'Endbetrag'])
+def test_nettosumme_neben_bruttobetrag_bleibt_zur_prüfung(tmp_path, cfg, beschriftung):
+    text = ('Fantasiewerk GmbH\nRechnungsdatum: 14.02.2026\nRechnungsnummer: R-123\n'
+            f'Summe: 100,00 €\nMwSt 19%: 19,00 €\n{beschriftung}: 119,00 €')
     assert 'betrag' not in s.erkenne(text)
+    quelle = anlegen(tmp_path, cfg, 'Rechnung.pdf', mini_pdf(text.replace('€', 'EUR')))
+    assert s.sortieren(s.Lokal(tmp_path, True), cfg, True)[0]['status'].startswith('prüfen')
+    assert quelle.exists()
+
+
+@pytest.mark.parametrize('hinweis', [
+    'Bitte Rechnungsnummer angeben.', 'Invoice notes: 2026', 'Invoice notes123: offen',
+])
+def test_fließtext_ist_keine_rechnungsnummer(hinweis):
+    text = f'Rechnungsnummer\nR-123\n{hinweis}'
+    assert 'nummer' not in s.erkenne(text)
+    for beschriftung in ('Rechnungs-Nr.', 'Invoice no.', 'Invoice #'):
+        assert s.erkenne(f'{text}\n{beschriftung}: R-123')['nummer'] == 'R-123'
+
+
+def test_eigene_firma_im_pdf_kopf_bleibt_zur_prüfung(tmp_path, monkeypatch, capsys):
+    firma = profil.lade_musterfirma()
+    firma['firma']['name'] = 'Meine Firma GmbH'
+    cfg = s.einstellungen(firma)
+    inhalt = mini_pdf('MEINE FIRMA GMBH\nHerr Beispiel\nFantasiewerk GmbH\n'
+                      'Rechnungsdatum: 14.02.2026\nRechnungsnummer: R-123\nGesamt: 119,00 EUR')
+    quelle = anlegen(tmp_path, cfg, 'Rechnung.pdf', inhalt)
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    monkeypatch.setattr(s, 'lade', lambda _: firma)
+    monkeypatch.setattr(s, 'ablage_aus_profil', lambda cfg, ausführen: s.Lokal(tmp_path, ausführen))
+    monkeypatch.setattr(sys, 'argv', ['sortieren', '--ausführen'])
+    assert s.main() == 0
+    assert json.loads(capsys.readouterr().out)[0]['status'].startswith('prüfen')
+    assert quelle.read_bytes() == inhalt
+    assert not (tmp_path / cfg['monatsablage']).exists()
 
 
 def test_pdf_dependency_error_bleibt_zur_prüfung(monkeypatch):
