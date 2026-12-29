@@ -80,4 +80,6 @@ Verbesserungen, neue Module und Fehlerberichte sind willkommen, als Issue oder P
 Anpassungen, die du für dich gebaut hast, gleich ein, damit alle etwas davon haben. Aufbau eines Moduls:
 [docs/MODULE.md](docs/MODULE.md), Regeln: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Lizenz: [MIT](LICENSE).
+Lizenz: [AGPL-3.0](LICENSE). Für dich privat und in deiner Firma frei nutzbar. Wer das Paket verändert und anderen
+(auch über ein Netzwerk) anbietet, muss seine Änderungen unter derselben Lizenz offenlegen. Die Rechner-Oberflächen
+stammen aus [FYNESTRA](https://github.com/DAHANTECH/fynestra), ebenfalls AGPL-3.0.

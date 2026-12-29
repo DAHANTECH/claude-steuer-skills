@@ -15,4 +15,4 @@ die Claude auf deine Angaben anwendet. Es prüft nicht deinen Einzelfall wie ein
   kann gegen dessen Nutzungsbedingungen verstoßen und nach Updates ausfallen. Du entscheidest, ob
   du diese Module einsetzt.
 - **Keine Gewähr.** Die Software wird unentgeltlich und ohne Gewähr überlassen (siehe
-  [LICENSE](LICENSE)). Prüfe Ergebnisse, bevor du sie bei einer Behörde einreichst.
+  [LICENSE](LICENSE), AGPL-3.0, Abschnitte 15 und 16). Prüfe Ergebnisse, bevor du sie bei einer Behörde einreichst.

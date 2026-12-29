@@ -4,3 +4,6 @@ wert:DE111222333
 wert:ATU12345678
 wert:DE89370400440532013000
 wert:DE89 3704 0044 0532 0130 00
+wert:FYNESTRA
+# Gebaute Rechner-App: aus apps/rechner erzeugt, die Quellen dort werden geprüft.
+pfad:skills/rechner/app/assets/*

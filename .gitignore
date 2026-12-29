@@ -15,3 +15,7 @@ token*.json
 __pycache__/
 .pytest_cache/
 .DS_Store
+
+# Rechner-App
+apps/rechner/node_modules/
+apps/rechner/coverage/
