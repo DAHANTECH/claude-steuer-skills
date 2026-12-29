@@ -39,7 +39,7 @@ export function prüfeVorbelegung(v: unknown): Vorbelegung {
   }
   return v as Vorbelegung
 }
-export function hatDaten(): boolean { return Object.keys(localStorage).some(k => k.startsWith(PREFIX)) }
+export function hatDaten(): boolean { return Object.keys(localStorage).some(k => k.startsWith(PREFIX) && ![PREFIX+'theme',PREFIX+'accent'].includes(k)) }
 export function vorbelegen(raw: unknown): void {
   const v = prüfeVorbelegung(raw), jahr = v.jahr ?? 2026
   const data = lesen<Record<string, unknown>>('daten', {})

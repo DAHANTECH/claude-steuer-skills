@@ -1,0 +1,39 @@
+.rechner-shell { display: flex; min-height: 100vh; }
+.rechner-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rechner-sidebar { width: var(--sidebar-width); flex-shrink: 0; position: sticky; top: 0; height: 100vh; background: var(--color-surface-sidebar); border-right: 1px solid var(--color-border); }
+.rechner-brand { display: block; padding: 16px 14px; min-height: var(--topbar-height); border-bottom: 1px solid var(--color-border); }
+.rechner-sidebar nav { padding: 4px 6px; }
+.rechner-nav-link { display: flex; align-items: center; gap: 9px; padding: 10px 8px; margin: 3px 0; border-radius: var(--radius-md); color: var(--color-nav-item); font-size: 13px; text-decoration: none; }
+.rechner-nav-link svg { flex-shrink: 0; }
+.rechner-nav-link:hover { background: var(--color-nav-bg-hover); color: var(--color-nav-item-hover); }
+.rechner-nav-link.active { background: var(--color-nav-bg-active); color: var(--color-nav-item-active); font-weight: 600; }
+.rechner-topbar { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 20px; min-height: var(--topbar-height); background: var(--color-topbar-bg); border-bottom: 1px solid var(--color-topbar-border); }
+.rechner-topbar button, .rechner-topbar select, .rechner-file, .rechner-dialog button, .rechner-agent-notice button, .rechner-steps button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-primary); font-size: 12px; cursor: pointer; }
+.rechner-file { position: relative; overflow: hidden; }
+.rechner-file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.rechner-file:focus-within { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
+.rechner-topbar .rechner-theme { border-radius: 999px; width: 34px; height: 34px; padding: 0; }
+.rechner-main { padding: 24px; width: 100%; max-width: 1600px; margin: 0 auto; flex: 1; }
+.rechner-dialog { margin: auto; width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-surface-overlay); color: var(--color-text-primary); }
+.rechner-dialog::backdrop { background: var(--color-overlay-scrim); }
+.rechner-dialog h2 { font-size: 18px; font-weight: 600; }
+.rechner-dialog p { margin: 12px 0; }
+.rechner-dialog textarea { display: block; width: 100%; min-height: 240px; padding: 12px; margin: 12px 0; resize: vertical; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border-strong); }
+.rechner-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rechner-agent-notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.rechner-steps { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; background: var(--color-surface-raised); border-bottom: 1px solid var(--color-border); }
+.rechner-steps button[aria-current="step"] { background: var(--color-nav-bg-active); color: var(--color-nav-item-active); font-weight: 700; }
+.rechner-step { scroll-margin-top: 120px; }
+@media (max-width: 899px) {
+  .rechner-shell { flex-direction: column; }
+  .rechner-sidebar { position: static; width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--color-border); }
+  .rechner-brand { padding: 10px 16px; min-height: auto; }
+  .rechner-sidebar nav { display: flex; gap: 4px; }
+  .rechner-nav-link { flex: 1; justify-content: center; }
+  .rechner-main { padding: 16px; }
+  .rechner-topbar { padding: 10px 16px; }
+}
+@media (max-width: 540px) {
+  .rechner-nav-link span { display: none; }
+  .rechner-topbar { justify-content: flex-start; }
+}

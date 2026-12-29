@@ -43,6 +43,19 @@ Erst Eingaben und Zeitraum klären, dann Szenarien vergleichen. Die Rechnung ist
 5. Derselbe Browser und Port verwenden denselben Speicher. Ein anderer Port oder Browser hat eigene Daten.
    Vor einem Wechsel über „Daten exportieren“ sichern und danach „Daten importieren“ benutzen.
 
+## Import mit einem KI-Agenten
+
+1. In der App „Mit KI-Agent importieren“ wählen und den Auftragstext kopieren.
+2. Den Auftrag einem beliebigen KI-Agenten geben. Er liest Profil, Steuerpaket-Übergabe und,
+   falls vorhanden, Bankexport. Unbekannte Angaben lässt er weg.
+3. Der Agent prüft und schreibt seine JSON-Datei mit
+   `python skills/rechner/scripts/agent_import.py --eingabe <datei.json>`.
+   Ohne `--eingabe` liest das Skript von stdin. `--prüfen` prüft nur und schreibt nichts.
+   Das Format entspricht der Vorbelegung unten. Das Ergebnis liegt unter
+   `daten_pfad('rechner', 'import.json')`; eine vorhandene Datei wird als `import.json.bak` gesichert.
+4. In der App „Neu laden“ wählen, die angebotenen Werte ansehen und die Übernahme bestätigen.
+   Erst danach werden die enthaltenen Felder und Kostenlisten ersetzt.
+
 ## Format der Vorbelegung
 
 Die Datei liegt unter `daten_pfad('rechner', 'vorbelegung.json')` und wird als `./vorbelegung.json` ausgeliefert.

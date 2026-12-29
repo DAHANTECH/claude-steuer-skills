@@ -152,3 +152,11 @@ it('verwendet neutrale neue Platzhalter für Kosten und Gewinn', () => {
   expect(kern).toContain('placeholder="96.000"')
   expect(kern).toContain('placeholder="8.000"')
 })
+
+it('zählt reine Darstellungseinstellungen nicht als Rechnerdaten', () => {
+  localStorage.setItem(PREFIX+'theme', 'dark')
+  localStorage.setItem(PREFIX+'accent', 'teal')
+  expect(hatDaten()).toBe(false)
+  localStorage.setItem(PREFIX+'daten', '{}')
+  expect(hatDaten()).toBe(true)
+})
