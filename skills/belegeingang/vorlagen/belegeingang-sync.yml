@@ -61,13 +61,8 @@ jobs:
           if [[ "$AUSFUEHREN" == 'true' || ( "$EREIGNIS" == 'schedule' && "$AUTOMATIK" == 'ja' ) ]]; then
             optionen+=(--ausführen)
           fi
-          python skills/belegeingang/scripts/sortieren.py "${optionen[@]}" || {
-            code=$?
-            if [[ "$code" -eq 2 ]]; then
-              echo '::warning::Belege im Eingang benötigen manuelle Prüfung.'
-            fi
-            exit "$code"
-          }
+          # Prüfbedarf meldet das Skript als Hinweis mit Exit 0; echte Fehler als Exit 1.
+          python skills/belegeingang/scripts/sortieren.py "${optionen[@]}"
       - name: Optionalen Laufmonitor benachrichtigen
         if: always()
         env:

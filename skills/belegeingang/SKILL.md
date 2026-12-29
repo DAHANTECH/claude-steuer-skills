@@ -9,10 +9,12 @@ description: "Belegeingang einrichten und prüfen: Gmail-Belege nach Drive über
 
 Für einen wiederholbaren Eingang von PDF- und TIFF-Belegen aus Gmail, eine Monatsablage
 nach Belegdatum und den ausdrücklich freigegebenen Versand an DATEV Unternehmen online.
-**Stufe 2 überträgt Anhänge automatisch, erfasst aber keine Belegdaten aus PDFs.**
-Datum, Partner, Betrag und Nummer müssen von Hand geprüft und im Dateinamen oder in den
-Metadaten bereitgestellt werden. Erst dann kann die tägliche Sortierung diese Belege ablegen.
-Fehlende Angaben führen zu einem fehlgeschlagenen Workflow und einem Fehler-Ping an den Laufmonitor.
+**Stufe 2 liest fehlende Belegdaten aus lesbaren PDFs mit `pypdf`.**
+Datum, Bruttobetrag und Rechnungsnummer werden aus beschrifteten Textzeilen ergänzt.
+Partner kommen vorrangig aus vorhandenen Metadaten oder dem Absendernamen in der
+Drive-Beschreibung, sonst aus dem PDF-Kopf vor dem Empfängerblock.
+Unsichere Belege bleiben mit Hinweis zur Prüfung im Eingang. Prüfbedarf allein ergibt
+Exit 0 und einen erfolgreichen Laufmonitor-Ping; echte Fehler ergeben Exit 1.
 
 Upload bedeutet Übermittlung, weder bestätigten DATEV-Eingang noch Buchung oder Abgabe.
 
@@ -86,10 +88,23 @@ für einen Metadateneintrag, ausschließlich erfunden:
 {"datum":"2026-02-14","partner":"Musterbüro","betrag":"42,37EUR","nummer":"R-8"}
 ```
 
-Unvollständige oder ungültige Angaben bleiben als „prüfen“ im Eingang; der Sortierlauf endet
-mit Code 2. Das Maildatum ersetzt niemals das Belegdatum. Dadurch ist die tägliche Sortierung
-vollständig automatisch für Belege mit lesbarem Namen oder bereitgestellten Metadaten.
-Für beliebige rohe Rechnungs-PDFs bleibt die Metadatenprüfung ein manueller Schritt.
+Fehlende Felder ergänzt die PDF-Erkennung, ohne vorhandene Angaben zu überschreiben.
+Rechnungsdaten werden als `TT.MM.JJJJ`, `JJJJ-MM-TT` oder mit englischem Monatskürzel
+(z.B. `14 Feb 2026`) erkannt. Für Beträge funktionieren deutsche und englische Trennzeichen
+(`1.234,56` bzw. `1,234.56`). Nur beschriftete Gesamt-/Summe-/Total-Zeilen mit eindeutiger
+Währung (EUR/€, USD, GBP oder CHF) liefern einen Bruttobetrag; Netto- und Zwischensummen
+werden ausgeschlossen. Widersprüchliche Treffer bleiben offen. Es gibt keinen EUR-Standardwert,
+keine Größtwertschätzung und keinen Ersatz des Rechnungsdatums durch das Maildatum.
+Der Absendername muss in der Beschreibung als `absender` mit Mail-Adresse vorliegen;
+aus einer bloßen Mail-Adresse wird kein Firmenname geraten.
+
+Unvollständige, ungültige oder nicht lesbare Belege bleiben als „prüfen“ im Eingang.
+Die Ausgabe nennt den Prüfbedarf, der Lauf endet mit Exit 0. Bei `--ausführen` wird zusätzlich
+`daten_pfad('belegeingang', 'prüfen.json')` aktualisiert: eine private Liste mit Dateiname,
+Status und Bereich (`sortieren` oder `datev`). Jeder Bereich ersetzt nur seine eigenen Einträge;
+erledigte Einträge verschwinden beim nächsten erfolgreichen Lauf dieses Bereichs.
+Ohne `--ausführen` bleibt es bei der Ausgabe, es wird keine Liste geschrieben.
+Schreibfehler der Liste sind echte Fehler und führen zu Exit 1.
 
 ### 3. Apps Script, Stufe 2
 
@@ -145,8 +160,11 @@ erneut eintreffen, erkennt anschließend die Sortierung als Dubletten.
    haben; unter Actions kontrollieren. Bei öffentlichen Repositories kann GitHub Zeitpläne nach
    60 Tagen ohne Repository-Aktivität deaktivieren. Die Vorlage erzeugt keine Heartbeat-Commits.
 6. Optional einen täglichen Monitor mit angemessener Toleranz anlegen und dessen Ping-URL als
-   Secret `HEALTHCHECKS_URL` setzen. Erfolg, Fehler und offener Prüfbedarf werden gemeldet; auch das vollständige
+   Secret `HEALTHCHECKS_URL` setzen. Prüfbedarf erscheint als Warnhinweis im Laufprotokoll,
+   der Monitor erhält dabei einen Erfolgsping. Echte Fehler erhalten `/fail`; auch das vollständige
    Ausbleiben eines Laufs muss der Monitor alarmieren. Der Ping beweist keinen DATEV-Eingang.
+   Die Prüfliste liegt auf dem flüchtigen Runner nur während dieses Laufs vor. Die Ausgabe
+   im privaten Laufprotokoll prüfen; Belegdaten nicht als öffentliches Artifact hochladen.
 
 Nur ein schreibender Sortierer je Ablage: Die Workflow-Vorlage verhindert überlappende eigene
 Läufe. Keine zweite Workflow-Kopie oder gleichzeitige lokale Drive-Sortierung betreiben.
@@ -167,11 +185,14 @@ Transaktion für Inhaltsprüfung, Umbenennen und Verschieben.
    Erlaubt sind Port 465 mit direktem TLS und Port 587 mit STARTTLS. Beim Mailanbieter den
    passenden SMTP-Zugang bzw. ein App-Passwort anlegen. Keine Passwörter anzeigen oder in Profil,
    Quellcode, Logs und Versionsverwaltung schreiben.
-4. Vor Versand Inhalt und Empfänger prüfen und den Versand freigeben. Alle PDF-/TIFF-Dateien
-   der Monatsordner gelten als Versandbestand, auch ältere noch nicht protokollierte Belege.
-   Bei bestehender Ablage mit `--ab JJJJ-MM` den ersten zu versendenden Monat festlegen.
-   Der Filter gilt einschließlich dieses Monats und muss bei späteren Läufen erneut angegeben
-   werden; ältere Belege werden weder versendet noch als gesendet markiert.
+4. Vor Versand Inhalt und Empfänger prüfen und den Versand freigeben. Beim ersten Lauf mit
+   `--ausführen` ist `--ab JJJJ-MM` Pflicht. Ohne Statusdatei und ohne diesen Monat bricht der
+   Versand verständlich ab. Der Monat wird vor dem Versand als `ab_monat` in `gesendet.json`
+   dauerhaft gespeichert, auch bei leerem Bestand. Spätere Läufe wenden ihn ohne erneutes
+   Argument an. Ein späteres `--ab` kann den aktuellen Lauf weiter einschränken, aber die
+   gespeicherte Untergrenze weder absenken noch ändern. Ältere Belege werden weder versendet
+   noch als gesendet markiert. Im ersten Probelauf ebenfalls `--ab` verwenden, damit die
+   Vorschau denselben Bestand zeigt. Ohne Status und ohne `--ab` zeigt der Probelauf alle Monate.
    Die lokale `.txt`-Testform wird nie versendet. Ausschlüsse anhand vorhandener Metadaten gelten weiter.
 5. Den Probelauf ausführen. Erst danach ausdrücklich mit `--ausführen` senden.
    Je Beleg wird eine Mail gesendet. Anschließend die DATEV-Quittung und den Eingang im richtigen
@@ -191,9 +212,11 @@ Aus der Paketwurzel, Pfade relativ zu diesem Skill:
 ```bash
 python skills/belegeingang/scripts/sortieren.py
 python skills/belegeingang/scripts/sortieren.py --ausführen
-python skills/belegeingang/scripts/datev_upload.py
-python skills/belegeingang/scripts/datev_upload.py --ausführen
+python skills/belegeingang/scripts/datev_upload.py --ab JJJJ-MM
+python skills/belegeingang/scripts/datev_upload.py --ab JJJJ-MM --ausführen
 ```
+
+`JJJJ-MM` durch den geprüften Startmonat ersetzen. Nach der ersten Ausführung kann `--ab` entfallen.
 
 Innerhalb dieses Skill-Ordners lauten die Skripte `scripts/sortieren.py` und
 `scripts/datev_upload.py`. `--profil` wählt bei beiden eine andere Profildatei.
@@ -203,7 +226,16 @@ oder Mails gesendet. Die Ablageadapter erzwingen diesen Schreibschutz zusätzlic
 Die Sortierung vergleicht SHA-256 über den vollständigen Inhalt, auch mit der gesamten
 Monatsablage. Gleicher Inhalt unter anderem Namen wird nicht erneut abgelegt. Dubletten bleiben
 zur manuellen Prüfung im Eingang. Unterschiedliche Inhalte mit gleichem Zielnamen erhalten eine
-Inhaltskennung am Dateinamen; bestehende Belege werden nicht überschrieben.
+Inhaltskennung am Dateinamen; bestehende Belege werden nicht überschrieben. Eine bloße
+Änderung der Endung von `.PDF` zu `.pdf` erzeugt keine zusätzliche Inhaltskennung.
+
+Der Versandstatus (Version 2) verwendet ausschließlich den Inhalts-Hash als Belegkennung.
+Ein Wechsel der DATEV-Adresse löst keinen Neuversand aus; auch begonnene Versände bleiben gesperrt.
+Der Probelauf weist deutlich auf die gegenüber dem letzten Schreibbetrieb geänderte Adresse hin.
+Statusdateien aus Version 1 enthalten adressabhängige Kennungen und werden ausdrücklich blockiert.
+Vor deren weiterer Nutzung die Einträge anhand der bisherigen Versandbelege auf Inhalts-Hashes
+übertragen und Startmonat sowie bisherige Adresse prüfen. Kein automatischer Migrationsversuch,
+kein Löschen des alten Status und kein Zurücksetzen als vermeintlich neuer Bestand.
 
 Bei Versandfehlern bleibt der Status `begonnen` erhalten. Eine erneute Ausführung sendet diesen
 Beleg **nicht erneut**, sondern verlangt Prüfung. SMTP kann keine garantierte Genau-einmal-Zustellung
@@ -215,7 +247,8 @@ Eine nach Absturz verbleibende `.lock`-Datei erst nach Ausschluss eines laufende
 
 ## Grenzen
 
-- Keine OCR, KI-Dokumentauswertung, Betragsraten oder steuerliche Klassifizierung. Falsche,
+- PDF-Text ist keine OCR: Bildscans, unlesbare oder verschlüsselte PDFs bleiben zur Prüfung.
+  Keine KI-Dokumentauswertung, Betragsraten oder steuerliche Klassifizierung. Falsche,
   aber formal gültige Metadaten lassen sich ohne Dokumentprüfung nicht erkennen.
 - Kein Lieferantenkatalog, firmeneigenes Routing, Fahrtenbuch, Lexoffice, Ausgangsbeleg- oder
   Sonstige-Routing, DATEV-Kontozuordnung oder automatischer Belegdaten-Nachtrag aus den Quellen.
@@ -242,7 +275,11 @@ steuerliche Beurteilung von Belegen.
 
 Bestandsentscheidung: Die im Auftrag genannten privaten Eingangsskripte und Upload-Skills wurden
 nur gelesen. Übernommen wurden Verfahren für paginierte Gmail-Suche, Ausschlüsse, Rohablage,
-Monatssortierung und Inhaltsvergleich. Keine privaten Daten, Anbieterlisten oder Kennungen übernommen.
+Monatssortierung und Inhaltsvergleich. Aus dem PDF-Extraktor wurden die Ergänzung fehlender
+Felder, beschriftete Rechnungsdaten, Summenzeilen und der PDF-Kopf als Verfahren übernommen.
+Bewusst weggelassen: Anbieterlisten, OCR/API-Aufrufe, frühestes beliebiges Datum, größter
+beliebiger Betrag, Zahlungsbeträge als Ersatz für Brutto und eine pauschale EUR-Annahme.
+Keine privaten Daten, Anbieterlisten oder Kennungen übernommen.
 
 Prüfung aus der Paketwurzel:
 

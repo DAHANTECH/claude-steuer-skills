@@ -2,7 +2,6 @@
 """Neue Monatsbelege per SMTP versenden; ohne --ausführen ausschließlich planen."""
 from datetime import datetime, timezone
 from email.message import EmailMessage
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,16 +13,28 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sortieren import (ablage_aus_profil, argumente, ausgeschlossen, daten_pfad,
-                      einstellungen, lade, sperre)
+                      einstellungen, lade, sperre, prüfliste)
+
+
+class Versandkonfiguration(ValueError):
+    """Verständliche, geheimnisfreie Hinweise zur sicheren Versandkonfiguration."""
 
 
 def lade_status(pfad):
     if not pfad.exists():
-        return {'version': 1, 'belege': {}}
+        return {'version': 2, 'belege': {}}
     status = json.loads(pfad.read_text(encoding='utf-8'))
-    if (status.get('version') != 1 or not isinstance(status.get('belege'), dict)
+    if status.get('version') == 1:
+        raise Versandkonfiguration('Alter Versandstatus mit adressabhängigen Kennungen: '
+                                   'vor dem Versand anhand der bisherigen Versandbelege migrieren; '
+                                   'gesendet.json nicht löschen oder zurücksetzen.')
+    if (status.get('version') != 2 or not isinstance(status.get('belege'), dict)
             or any(v not in ('begonnen', 'gesendet') for v in status['belege'].values())):
         raise ValueError('Versandstatus ungültig; nicht zurücksetzen, zuerst prüfen.')
+    if not re.fullmatch(r'[0-9]{4}-(0[1-9]|1[0-2])', str(status.get('ab_monat', ''))):
+        raise Versandkonfiguration('Versandstatus ohne gültigen ab_monat: Status zuerst prüfen.')
+    if not isinstance(status.get('adresse'), str) or not status['adresse']:
+        raise Versandkonfiguration('Versandstatus ohne bisherige DATEV-Adresse: Status zuerst prüfen.')
     return status
 
 
@@ -76,7 +87,7 @@ def smtp_sender():
 
 def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None, ab=None):
     if ab is not None and not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", ab):
-        raise ValueError("--ab muss ein Monat im Format JJJJ-MM sein.")
+        raise Versandkonfiguration("--ab muss ein Monat im Format JJJJ-MM sein.")
     adresse = cfg.get('datev_upload_adresse')
     if not adresse:
         return [{'status': 'DATEV-Upload nicht eingerichtet'}]
@@ -86,6 +97,18 @@ def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None, ab=None)
     plan = []
     with sperre(pfad.with_suffix('.lock'), ausführen):
         status = lade_status(pfad)
+        if ausführen and not pfad.exists() and ab is None:
+            raise Versandkonfiguration('Erster Versand: --ausführen benötigt --ab JJJJ-MM. '
+                                       'Damit bleibt der Altbestand vom Versand ausgeschlossen.')
+        grenze = max(filter(None, (status.get('ab_monat'), ab)), default=None)
+        if status.get('adresse') and status['adresse'] != adresse:
+            plan.append({'status': 'Hinweis: DATEV-Adresse geändert. Bereits gesendete Belege '
+                         'werden nicht erneut versendet; unklare Versände bleiben gesperrt.'})
+        if ausführen:
+            status.setdefault('ab_monat', ab)
+            status['adresse'] = adresse
+            # Grenze auch bei leerem Bestand und vor dem ersten Netzwerkzugriff sichern.
+            speichere_status(pfad, status)
         gesehen = set()
         for b in ablage.liste(cfg['monatsablage'], True):
             if Path(b.name).suffix.lower() not in {'.pdf', '.tif', '.tiff'}:
@@ -93,12 +116,12 @@ def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None, ab=None)
             # Nur echte Monatsordner, keine beliebigen Dateien im Ablagestamm.
             if not re.fullmatch(re.escape(cfg['monatsablage']) + r'/\d{4}-(0[1-9]|1[0-2])', b.ordner):
                 continue
-            if ab is not None and b.ordner.rsplit('/', 1)[1] < ab:
+            if grenze is not None and b.ordner.rsplit('/', 1)[1] < grenze:
                 continue
             if ausgeschlossen(b.meta, cfg) or any(
                     m.casefold() in b.name.casefold() for m in cfg['gmail']['ausgeschlossene_anhang_muster']):
                 continue
-            kennung = hashlib.sha256((adresse + ':' + b.hash).encode()).hexdigest()
+            kennung = b.hash
             if kennung in gesehen:
                 continue
             gesehen.add(kennung)
@@ -122,15 +145,23 @@ def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None, ab=None)
 
 def main():
     parser = argumente(__doc__)
-    parser.add_argument("--ab", metavar="JJJJ-MM", help="Nur ab diesem Ablagemonat senden (einschließlich).")
+    parser.add_argument("--ab", metavar="JJJJ-MM", help="Erster Versandmonat (dauerhafte Untergrenze).")
     args = parser.parse_args()
     try:
         cfg = einstellungen(lade(args.profil))
+        if (cfg.get('datev_upload_adresse') and args.ausführen and args.ab is None
+                and not daten_pfad('belegeingang', 'gesendet.json').exists()):
+            raise Versandkonfiguration('Erster Versand: --ausführen benötigt --ab JJJJ-MM. '
+                                       'Damit bleibt der Altbestand vom Versand ausgeschlossen.')
         # DATEV liest Drive immer nur; Ausführungsrecht gilt allein für SMTP und Status.
         plan = upload(ablage_aus_profil(cfg) if cfg.get('datev_upload_adresse') else None,
                       cfg, args.ausführen, ab=args.ab)
+        prüfliste(plan, 'datev', args.ausführen)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
-        return 2 if any(p['status'].startswith('prüfen') for p in plan) else 0
+        return 0
+    except Versandkonfiguration as exc:
+        print(f'Upload abgebrochen: {exc}', file=sys.stderr)
+        return 1
     except Exception:
         print('Upload abgebrochen: Konfiguration, Zugriff und Versandstatus prüfen. '
               'Ein begonnener Versand wird nicht automatisch wiederholt.', file=sys.stderr)

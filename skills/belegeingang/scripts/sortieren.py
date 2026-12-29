@@ -8,11 +8,13 @@ from dataclasses import dataclass
 from datetime import date
 from email.utils import parseaddr
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import sys
+import tempfile
 from typing import Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts'))
@@ -21,6 +23,74 @@ import jsonschema
 
 MODUL = Path(__file__).resolve().parents[1]
 ENDUNGEN = {'.pdf', '.tif', '.tiff', '.txt'}
+
+
+def erkenne(text):
+    """Nur eindeutige, beschriftete Belegdaten; keine Schätzung von Datum oder Währung."""
+    zeilen = [z.strip() for z in text.splitlines() if z.strip()]
+    kandidaten = {k: set() for k in ('datum', 'betrag', 'nummer')}
+    monate = {m: i for i, m in enumerate(
+        'jan feb mar apr may jun jul aug sep oct nov dec'.split(), 1)}
+    datum_muster = r'\b(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4}|\d{1,2} [A-Za-z]{3} \d{4})\b'
+    zahl = r'-?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d+[.,]\d{2})'
+    währung = r'(?:EUR|USD|GBP|CHF|€)'
+    summen = []
+    for zeile in zeilen:
+        if re.search(r'\b(?:Rechnungsdatum|Belegdatum|Invoice date|Date of invoice)\b', zeile, re.I):
+            for roh in re.findall(datum_muster, zeile):
+                try:
+                    if '.' in roh:
+                        tag, monat, jahr = map(int, roh.split('.'))
+                    elif ' ' in roh:
+                        tag, monat, jahr = roh.split()
+                        tag, monat, jahr = int(tag), monate[monat.lower()], int(jahr)
+                    else:
+                        jahr, monat, tag = map(int, roh.split('-'))
+                    kandidaten['datum'].add(date(jahr, monat, tag).isoformat())
+                except (ValueError, KeyError):
+                    kandidaten['datum'].add(None)
+        nummer = re.search(
+            r'\b(?:Rechnungsnummer|Rechnungs[- ]?Nr\.?|Belegnummer|Invoice\s*(?:number|no\.?|#))'
+            r'\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9/._-]*)', zeile, re.I)
+        if nummer:
+            kandidaten['nummer'].add(nummer[1])
+        # Netto-/Zwischensummen und Restzahlungen sind kein Bruttobetrag.
+        if (re.search(r'\b(?:Gesamt(?:betrag|summe)?|Summe|Total|Grand total|Bruttobetrag)\b', zeile, re.I)
+                and not re.search(r'netto|net\b|subtotal|sub.total|zwischen|rest|remaining', zeile, re.I)):
+            summen.append(zeile)
+    for zeile in summen:
+        treffer = list(re.finditer(
+            rf'(?<![\w.,])(?:(?P<vor>{währung})\s*(?P<a>{zahl})|'
+            rf'(?P<b>{zahl})\s*(?P<nach>{währung}))(?![\w.,])', zeile, re.I))
+        if not treffer:
+            kandidaten['betrag'].add(None)
+        for m in treffer:
+            roh = m['a'] or m['b']
+            ganz, cent = roh[:-3], roh[-2:]
+            code = (m['vor'] or m['nach']).upper().replace('€', 'EUR')
+            kandidaten['betrag'].add(re.sub(r'[.,]', '', ganz) + ',' + cent + code)
+    werte = {k: next(iter(v)) for k, v in kandidaten.items() if len(v) == 1 and None not in v}
+    # Nur der erste Kopf vor einem Empfängerblock; Überschriften sind kein Partner.
+    for zeile in zeilen[:5]:
+        if re.search(r'\b(?:bill(?:ed)? to|invoice to|ship to|rechnung an|rechnungsempfänger|kunde|customer)\b', zeile, re.I):
+            break
+        if re.fullmatch(r'(?:tax )?(?:invoice|rechnung|gutschrift)', zeile, re.I):
+            continue
+        if re.fullmatch(r'[^\d:<>@]{3,80}', zeile) and re.search(r'[^\W\d_]', zeile):
+            werte['partner'] = zeile
+        break
+    return werte
+
+
+def pdf_metadaten(inhalt):
+    """Unlesbare oder verschlüsselte PDFs bleiben zur Prüfung im Eingang."""
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+    try:
+        pdf = PdfReader(BytesIO(inhalt))
+        return erkenne('\n'.join(seite.extract_text() or '' for seite in pdf.pages))
+    except (PyPdfError, ValueError, TypeError, KeyError):
+        return {}
 
 
 def einstellungen(profil):
@@ -48,7 +118,7 @@ def ausgeschlossen(meta, cfg):
                    for m in gmail['ausgeschlossene_betreff_muster']))
 
 
-def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}'):
+def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}', inhalt=None):
     """Nur belegte Felder: JSON-Metadaten oder festes Eingangsformat, niemals Maildatum."""
     m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})_([^_]+)_(-?\d+[.,]\d{2}[A-Z]{3})_([^_]+)',
                      Path(name).stem)
@@ -62,6 +132,15 @@ def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}'):
         if treffer:
             werte = treffer.groupdict()
     werte.update(meta)
+    if not werte.get('partner'):
+        absender, adresse = parseaddr(meta.get('absender', ''))
+        if absender and '@' in adresse:
+            werte['partner'] = absender
+    if inhalt is not None and Path(name).suffix.lower() == '.pdf' and any(
+            not werte.get(k) for k in ('datum', 'betrag', 'nummer', 'partner')):
+        for k, v in pdf_metadaten(inhalt).items():
+            if not werte.get(k):
+                werte[k] = v
     datum = date.fromisoformat(str(werte.get('datum', '')))
     if not re.fullmatch(r'-?\d+[.,]\d{2}[A-Z]{3}', str(werte.get('betrag', ''))):
         raise ValueError('Belegbetrag mit Währung fehlt oder ist ungültig.')
@@ -132,6 +211,15 @@ class Lokal:
         quelle = self.pfad(beleg.kennung)
         ziel = self.pfad(Path(ordner) / name)
         if quelle == ziel:
+            return
+        if (str(quelle).casefold() == str(ziel).casefold() and ziel.exists()
+                and quelle.samefile(ziel)):
+            if hashlib.sha256(quelle.read_bytes()).hexdigest() != beleg.hash:
+                raise RuntimeError('Beleg wurde seit der Planung verändert.')
+            # Auf Dateisystemen ohne Beachtung der Großschreibung ist dies dieselbe Datei.
+            quelle.rename(ziel)
+            beleg.kennung = str(ziel.relative_to(self.wurzel))
+            beleg.name, beleg.ordner = name, ordner
             return
         if ziel.exists():
             raise FileExistsError('Ziel existiert bereits; nichts überschrieben.')
@@ -298,7 +386,7 @@ def sortieren(ablage: Ablage, cfg, ausführen=False):
             aktion['status'] = 'Dublette; bleibt im Eingang'
         else:
             try:
-                meta = metadaten(b.name, b.meta, cfg['benennung'])
+                meta = metadaten(b.name, b.meta, cfg['benennung'], b.inhalt)
             except (ValueError, TypeError):
                 aktion['status'] = 'prüfen: vollständige Belegmetadaten fehlen'
                 plan.append(aktion)
@@ -306,7 +394,7 @@ def sortieren(ablage: Ablage, cfg, ausführen=False):
             ordner = f"{cfg['monatsablage']}/{meta['datum'][:7]}"
             name = dateiname(meta, cfg['benennung'], Path(b.name).suffix)
             if ((ordner, name.casefold()) in namen or
-                    (name != b.name and (cfg['eingang'], name.casefold()) in namen)):
+                    (name.casefold() != b.name.casefold() and (cfg['eingang'], name.casefold()) in namen)):
                 name = f'{Path(name).stem}_{b.hash}{Path(name).suffix}'
             if (ordner, name.casefold()) in namen:
                 raise FileExistsError('Auch der Name mit Inhaltskennung ist bereits belegt.')
@@ -328,14 +416,35 @@ def argumente(beschreibung):
     return parser
 
 
+def prüfliste(plan, bereich, ausführen):
+    """Prüfbedarf ist ein Hinweis; im Schreibbetrieb die private Liste aktualisieren."""
+    offen = [dict(p, bereich=bereich) for p in plan if p['status'].startswith('prüfen')]
+    if offen:
+        print(f'Hinweis: {len(offen)} Beleg(e) benötigen Prüfung ({bereich}).', file=sys.stderr)
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            print('::warning::Belege im Eingang benötigen manuelle Prüfung.', file=sys.stderr)
+    if ausführen:
+        pfad = daten_pfad('belegeingang', 'prüfen.json')
+        with sperre(pfad.with_suffix('.lock'), True):
+            vorher = json.loads(pfad.read_text(encoding='utf-8')) if pfad.exists() else []
+            liste = [p for p in vorher if p['bereich'] != bereich] + offen
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=pfad.parent,
+                                             prefix='.prüfen-', delete=False) as f:
+                json.dump(liste, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(f.name, pfad)
+
+
 def main():
     args = argumente(__doc__).parse_args()
     try:
         cfg = einstellungen(lade(args.profil))
         with sperre(daten_pfad('belegeingang', 'sortieren.lock'), args.ausführen):
             plan = sortieren(ablage_aus_profil(cfg, args.ausführen), cfg, args.ausführen)
+            prüfliste(plan, 'sortieren', args.ausführen)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
-        return 2 if any(p['status'].startswith('prüfen') for p in plan) else 0
+        return 0
     except Exception:
         print('Sortierung abgebrochen: Profil, Ablage und Laufsperre prüfen.', file=sys.stderr)
         return 1

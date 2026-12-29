@@ -170,16 +170,19 @@ def test_upload_probelauf_ohne_smtp_oder_zustandsdatei(tmp_path, cfg, monkeypatc
     assert not status.parent.exists()
 
 
-def test_upload_einmal_je_inhalt_und_empfänger(tmp_path, cfg):
+def test_upload_einmal_je_inhalt_auch_bei_adresswechsel(tmp_path, cfg):
     ablage = upload_beleg(tmp_path, cfg)
     status = tmp_path / 'zustand/gesendet.json'
     gesendet = []
-    u.upload(ablage, cfg, True, status, lambda *args: gesendet.append(args))
+    u.upload(ablage, cfg, True, status, lambda *args: gesendet.append(args), ab='2026-02')
     assert len(gesendet) == 1
     assert u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Doppelversand'))[0]['status'] == 'schon gesendet'
     cfg['datev_upload_adresse'] = 'anderes-ziel' + '@uploadmail.datev.de'
-    u.upload(ablage, cfg, True, status, lambda *args: gesendet.append(args))
-    assert len(gesendet) == 2
+    probe = u.upload(ablage, cfg, status_pfad=status)
+    assert 'DATEV-Adresse geändert' in probe[0]['status']
+    assert probe[1]['status'] == 'schon gesendet'
+    u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Doppelversand'))
+    assert len(gesendet) == 1
 
 
 def test_unklarer_versand_wird_nicht_wiederholt(tmp_path, cfg):
@@ -188,7 +191,7 @@ def test_unklarer_versand_wird_nicht_wiederholt(tmp_path, cfg):
     def ausfall(*args):
         raise OSError('Erfundener Verbindungsabbruch nach Annahme')
     with pytest.raises(OSError):
-        u.upload(ablage, cfg, True, status, ausfall)
+        u.upload(ablage, cfg, True, status, ausfall, ab='2026-02')
     assert 'prüfen' in u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Erneuter Versand'))[0]['status']
     status.write_text('{defekt')
     with pytest.raises(ValueError):
@@ -279,11 +282,11 @@ def test_workflow_temporäre_pfade_ohne_runner_im_job_env(tmp_path):
     }
 
 
-def test_workflow_prüfbedarf_und_fehler_melden_monitorfehler():
+def test_workflow_nur_echte_fehler_melden_monitorfehler():
     w = yaml.safe_load((MODUL / 'vorlagen/belegeingang-sync.yml').read_text())
     schritt = next(schritt for schritt in w['jobs']['sortieren']['steps']
                    if schritt.get('name') == 'Sortieren')
-    for code in (0, 2, 1, 7):
+    for code in (0, 1):
         lauf = subprocess.run(
             ['bash', '-e', '-o', 'pipefail', '-c',
              f'python() {{ return {code}; }}\n' + schritt['run']],
@@ -291,7 +294,6 @@ def test_workflow_prüfbedarf_und_fehler_melden_monitorfehler():
             capture_output=True, text=True,
         )
         assert lauf.returncode == code, lauf.stderr
-        assert ('::warning::' in lauf.stdout) == (code == 2)
         monitor = next(schritt for schritt in w['jobs']['sortieren']['steps']
                        if schritt.get('name') == 'Optionalen Laufmonitor benachrichtigen')
         assert monitor['if'] == 'always()'
@@ -369,6 +371,7 @@ def test_upload_monatsgrenze_schützt_altbestand(tmp_path, cfg, monkeypatch, cap
     monkeypatch.setattr(u, 'einstellungen', lambda _: cfg)
     monkeypatch.setattr(u, 'ablage_aus_profil', lambda _: ablage)
     monkeypatch.setattr(u, 'daten_pfad', lambda *args: status)
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
     gesendet = []
     monkeypatch.setattr(u, 'smtp_sender', lambda: lambda b, *args: gesendet.append(b.name))
     for ausführen in (False, True):
@@ -383,3 +386,273 @@ def test_upload_monatsgrenze_schützt_altbestand(tmp_path, cfg, monkeypatch, cap
         with pytest.raises(ValueError):
             u.upload(ablage, cfg, True, status, ab=ungültig)
     assert gesendet == ['muster.pdf', 'neu.tiff']
+
+
+def mini_pdf(text):
+    """Ein Text-PDF von Hand bauen; nur flüchtige Bytes, keine Repository-Datei."""
+    zeilen = text.splitlines()
+    strom = ('BT /F1 12 Tf 40 780 Td 16 TL ' + ' '.join(
+        '(' + z.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)') + ') Tj T*'
+        for z in zeilen) + ' ET').encode('latin-1')
+    objekte = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
+        b'/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        b'<< /Length ' + str(len(strom)).encode() + b' >>\nstream\n' + strom + b'\nendstream',
+    ]
+    daten = b'%PDF-1.4\n'
+    positionen = [0]
+    for i, objekt in enumerate(objekte, 1):
+        positionen.append(len(daten))
+        daten += f'{i} 0 obj\n'.encode() + objekt + b'\nendobj\n'
+    start = len(daten)
+    daten += b'xref\n0 6\n0000000000 65535 f \n'
+    daten += b''.join(f'{pos:010d} 00000 n \n'.encode() for pos in positionen[1:])
+    return daten + f'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n'.encode()
+
+
+@pytest.mark.parametrize('datum', ['14.02.2026', '2026-02-14', '14 Feb 2026'])
+@pytest.mark.parametrize('betrag', ['1.234,56 EUR', 'EUR 1,234.56'])
+@pytest.mark.parametrize('sprache', ['de', 'en'])
+def test_erkenne_erfundene_rechnungen(datum, betrag, sprache):
+    beschriftungen = ('Rechnungsdatum', 'Rechnungsnummer', 'Gesamt') if sprache == 'de' else (
+        'Invoice date', 'Invoice number', 'Total')
+    text = (f'Fantasiewerk GmbH\n{beschriftungen[0]}: {datum}\n'
+            f'{beschriftungen[1]}: R-123\nLieferdatum: 01.02.2026\nDue date: 20 Feb 2026\n'
+            f'Netto: 1037,45 EUR\nSubtotal: 1037.45 EUR\n{beschriftungen[2]}: {betrag}\n')
+    assert s.erkenne(text) == {'datum': '2026-02-14', 'partner': 'Fantasiewerk GmbH',
+                              'betrag': '1234,56EUR', 'nummer': 'R-123'}
+
+
+@pytest.mark.parametrize('text,feld', [
+    ('Rechnungsdatum: 31.02.2026', 'datum'),
+    ('Invoice date: 14 Feb 2026\nInvoice date: 15 Feb 2026', 'datum'),
+    ('Due date: 14 Feb 2026', 'datum'),
+    ('Total: 1,234.56', 'betrag'),
+    ('Subtotal: 12.34 EUR\nNet total: 12.34 EUR', 'betrag'),
+    ('Total: 12.34 EUR\nGesamt: 13,45 EUR', 'betrag'),
+    ('Total: $12.34', 'betrag'),
+    ('Rechnungsnummer: A-1\nRechnungsnummer: B-2', 'nummer'),
+    ('Rechnung\nRechnung an: Fantasiewerk GmbH', 'partner'),
+    ('Invoice\nBill to\nFantasiewerk GmbH', 'partner'),
+])
+def test_erkenne_unsicheres_bleibt_offen(text, feld):
+    assert feld not in s.erkenne(text)
+
+
+def test_normaler_pdf_anhang_wird_sortiert(tmp_path, cfg):
+    inhalt = mini_pdf('Fantasiewerk GmbH\nRechnungsdatum: 14.02.2026\n'
+                      'Rechnungsnummer: 123\nNetto: 1037,45 EUR\nGesamt: 1.234,56 EUR')
+    anlegen(tmp_path, cfg, 'Rechnung_123.pdf', inhalt)
+    ablage = s.Lokal(tmp_path, True)
+    plan = s.sortieren(ablage, cfg, True)
+    ziel = 'Monatsablage/2026-02/2026-02-14_Fantasiewerk-GmbH_1234,56EUR_123.pdf'
+    assert plan[0]['ziel'] == ziel
+    assert (tmp_path / ziel).read_bytes() == inhalt
+    assert s.sortieren(ablage, cfg, True) == []
+
+
+def test_pdf_ergänzt_nur_fehlendes_und_absender_hat_vorrang(cfg):
+    inhalt = mini_pdf('Fantasiewerk GmbH\nInvoice date: 14 Feb 2026\n'
+                      'Invoice no.: 123\nTotal: 1,234.56 USD')
+    meta = s.metadaten('Rechnung_123.pdf', {'absender': 'Beispielwerk <post@example.test>',
+                                          'datum': '2026-02-13'}, inhalt=inhalt)
+    assert meta['partner'] == 'Beispielwerk'
+    assert meta['datum'] == '2026-02-13'
+    assert meta['betrag'] == '1234,56USD'
+    assert s.metadaten('Rechnung.pdf', {'absender': 'post@example.test'}, inhalt=inhalt)['partner'] == 'Fantasiewerk GmbH'
+
+
+def test_defektes_pdf_bleibt_zur_prüfung(tmp_path, cfg):
+    anlegen(tmp_path, cfg, 'Rechnung.pdf', b'Kein lesbares PDF')
+    assert s.sortieren(s.Lokal(tmp_path), cfg)[0]['status'].startswith('prüfen')
+
+
+def test_große_endung_braucht_keinen_hash(tmp_path, cfg, meta):
+    name = '2026-02-14_Musterbüro_42,37EUR_R-8.PDF'
+    anlegen(tmp_path, cfg, name, b'Erfundener Beleg', meta)
+    plan = s.sortieren(s.Lokal(tmp_path, True), cfg, True)
+    assert plan[0]['ziel'] == 'Monatsablage/2026-02/' + name[:-4] + '.pdf'
+
+
+@pytest.mark.parametrize('skript', [s, u])
+def test_cli_prüfbedarf_ist_erfolg_und_wird_protokolliert(tmp_path, monkeypatch, capsys, skript):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    monkeypatch.setattr(skript, 'lade', lambda _: {})
+    monkeypatch.setattr(skript, 'einstellungen', lambda _: {'datev_upload_adresse': 'vorhanden'})
+    monkeypatch.setattr(skript, 'ablage_aus_profil', lambda *args: object())
+    monkeypatch.setattr(skript, 'sortieren' if skript is s else 'upload',
+                        lambda *args, **kw: [{'datei': 'offen.pdf', 'status': 'prüfen: Angaben fehlen'}])
+    pfad = tmp_path / 'belegeingang/prüfen.json'
+    for ausführen in (False, True):
+        monkeypatch.setattr(sys, 'argv', ['skript'] + (['--ausführen'] if ausführen else []) +
+                            (['--ab', '2026-02'] if skript is u else []))
+        assert skript.main() == 0
+        assert 'Hinweis:' in capsys.readouterr().err
+        assert pfad.exists() is ausführen
+    assert json.loads(pfad.read_text())[0]['datei'] == 'offen.pdf'
+
+
+def test_prüfliste_bewahrt_anderen_bereich_und_entfernt_erledigte(tmp_path, monkeypatch):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    plan = [{'datei': 'offen.pdf', 'status': 'prüfen: unklar'}]
+    s.prüfliste(plan, 'sortieren', True)
+    s.prüfliste(plan, 'datev', True)
+    s.prüfliste([], 'sortieren', True)
+    assert json.loads((tmp_path / 'belegeingang/prüfen.json').read_text()) == [dict(plan[0], bereich='datev')]
+
+
+@pytest.mark.parametrize('skript', [s, u])
+def test_cli_zugriffsfehler_ist_exit_eins(monkeypatch, skript):
+    def fehler(*args):
+        raise OSError('Erfundener Zugriffsfehler')
+    monkeypatch.setattr(skript, 'lade', fehler)
+    monkeypatch.setattr(sys, 'argv', ['skript'])
+    assert skript.main() == 1
+
+
+def test_upload_erster_lauf_braucht_grenze(tmp_path, cfg):
+    ablage = upload_beleg(tmp_path, cfg)
+    status = tmp_path / 'gesendet.json'
+    with pytest.raises(u.Versandkonfiguration, match='--ab JJJJ-MM'):
+        u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Versand ohne Grenze'))
+    assert not status.exists()
+
+
+def test_upload_grenze_bleibt_auch_ohne_argument(tmp_path, cfg):
+    ablage = upload_beleg(tmp_path, cfg)
+    alt = tmp_path / 'Monatsablage/2026-01'
+    alt.mkdir()
+    (alt / 'alt.pdf').write_bytes(b'Erfundener Altbestand')
+    status = tmp_path / 'gesendet.json'
+    gesendet = []
+    u.upload(ablage, cfg, True, status, lambda b, *args: gesendet.append(b.name), ab='2026-02')
+    assert json.loads(status.read_text())['ab_monat'] == '2026-02'
+    for ab in (None, '2026-01'):
+        plan = u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Altbestand versendet'), ab=ab)
+        assert all(p['datei'] != 'alt.pdf' for p in plan)
+    assert gesendet == ['muster.pdf']
+
+
+def test_upload_leerer_bestand_speichert_grenze(tmp_path, cfg):
+    cfg['datev_upload_adresse'] = 'muster' + '@uploadmail.datev.de'
+    status = tmp_path / 'gesendet.json'
+    assert u.upload(s.Lokal(tmp_path), cfg, True, status, ab='2026-02') == []
+    assert json.loads(status.read_text())['ab_monat'] == '2026-02'
+
+
+def test_upload_alter_status_wird_nicht_als_neuer_bestand_versendet(tmp_path, cfg):
+    ablage = upload_beleg(tmp_path, cfg)
+    status = tmp_path / 'gesendet.json'
+    status.write_text(json.dumps({'version': 1, 'belege': {'alte-kennung': 'gesendet'}}))
+    with pytest.raises(u.Versandkonfiguration, match='adressabhängigen'):
+        u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Neuversand'), ab='2026-02')
+    assert json.loads(status.read_text())['version'] == 1
+
+
+class SchreibDriveAttrappe:
+    def __init__(self, inhalt):
+        self.inhalt = inhalt
+        self.dateien = {
+            'eingang': {'id': 'eingang', 'name': 'Eingang', 'parents': ['wurzel'],
+                        'mimeType': 'application/vnd.google-apps.folder'},
+            'beleg': {'id': 'beleg', 'name': 'Rechnung_123.pdf', 'parents': ['eingang'],
+                      'mimeType': 'application/pdf', 'description': json.dumps({
+                          'belegeingang': {'absender': 'Beispielwerk <post@example.test>'}})},
+        }
+        self.änderungen = []
+        self.ordneranlagen = []
+
+    def files(self):
+        return self
+
+    def list(self, **kw):
+        parent = kw['q'].split("'")[1]
+        return Antwort({'files': [dict(f) for f in self.dateien.values() if parent in f['parents']]})
+
+    def get_media(self, **kw):
+        assert kw['fileId'] == 'beleg'
+        return Antwort(self.inhalt)
+
+    def create(self, **kw):
+        self.ordneranlagen.append(kw)
+        kennung = f'ordner-{len(self.ordneranlagen)}'
+        self.dateien[kennung] = dict(kw['body'], id=kennung)
+        return Antwort({'id': kennung})
+
+    def update(self, **kw):
+        self.änderungen.append(kw)
+        f = self.dateien[kw['fileId']]
+        f.update(kw['body'])
+        if 'addParents' in kw:
+            assert kw['removeParents'] in f['parents']
+            f['parents'].remove(kw['removeParents'])
+            f['parents'].append(kw['addParents'])
+        return Antwort(dict(f))
+
+
+def test_drive_sortiert_pdf_mit_beschreibung_und_legt_monatsordner_an(cfg):
+    dienst = SchreibDriveAttrappe(mini_pdf('Fantasiewerk GmbH\nInvoice date: 14 Feb 2026\n'
+                                          'Invoice number: 123\nTotal: 1,234.56 EUR'))
+    probe = s.Drive('wurzel', dienst=dienst)
+    plan = s.sortieren(probe, cfg)
+    assert plan[0]['ziel'] == 'Monatsablage/2026-02/2026-02-14_Beispielwerk_1234,56EUR_123.pdf'
+    assert dienst.änderungen == dienst.ordneranlagen == []
+    drive = s.Drive('wurzel', True, dienst)
+    assert s.sortieren(drive, cfg, True) == plan
+    assert [a['body']['name'] for a in dienst.ordneranlagen] == ['Monatsablage', '2026-02']
+    assert dienst.ordneranlagen[1]['body']['parents'] == ['ordner-1']
+    assert dienst.änderungen == [
+        {'fileId': 'beleg', 'body': {'name': '2026-02-14_Beispielwerk_1234,56EUR_123.pdf'},
+         'supportsAllDrives': True},
+        {'fileId': 'beleg', 'body': {}, 'addParents': 'ordner-2', 'removeParents': 'eingang',
+         'supportsAllDrives': True},
+    ]
+    assert s.sortieren(drive, cfg, True) == []
+
+
+def test_unklarer_versand_bleibt_auch_nach_adresswechsel_gesperrt(tmp_path, cfg):
+    ablage = upload_beleg(tmp_path, cfg)
+    status = tmp_path / 'gesendet.json'
+    def ausfall(*args):
+        raise OSError('Erfundener Ausfall')
+    with pytest.raises(OSError):
+        u.upload(ablage, cfg, True, status, ausfall, ab='2026-02')
+    cfg['datev_upload_adresse'] = 'anderes-ziel' + '@uploadmail.datev.de'
+    plan = u.upload(ablage, cfg, True, status, lambda *args: pytest.fail('Erneuter Versand'))
+    assert 'DATEV-Adresse geändert' in plan[0]['status']
+    assert plan[1]['status'].startswith('prüfen')
+
+
+def test_cli_schreibfehler_der_prüfliste_ist_exit_eins(tmp_path, cfg, monkeypatch):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    monkeypatch.setattr(s, 'lade', lambda _: {})
+    monkeypatch.setattr(s, 'einstellungen', lambda _: cfg)
+    monkeypatch.setattr(s, 'ablage_aus_profil', lambda *args: s.Lokal(tmp_path))
+    def ausfall(*args):
+        raise OSError('Erfundener Schreibfehler')
+    monkeypatch.setattr(s.os, 'replace', ausfall)
+    monkeypatch.setattr(sys, 'argv', ['sortieren', '--ausführen'])
+    assert s.main() == 1
+
+
+def test_vollständige_metadaten_brauchen_keinen_pdf_leser(meta, monkeypatch):
+    monkeypatch.setattr(s, 'pdf_metadaten', lambda _: pytest.fail('Unnötiger PDF-Zugriff'))
+    assert s.metadaten('Rechnung.pdf', meta, inhalt=b'Erfundener Beleg') == meta
+
+
+def test_gutschrift_betrag_und_eurozeichen():
+    assert s.erkenne('Gesamt: -1.234,56 €')['betrag'] == '-1234,56EUR'
+
+
+def test_cli_fehlende_startgrenze_wird_vor_drive_zugriff_gemeldet(tmp_path, cfg, monkeypatch, capsys):
+    cfg['datev_upload_adresse'] = 'muster' + '@uploadmail.datev.de'
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    monkeypatch.setattr(u, 'lade', lambda _: {})
+    monkeypatch.setattr(u, 'einstellungen', lambda _: cfg)
+    monkeypatch.setattr(u, 'ablage_aus_profil', lambda *args: pytest.fail('Zugriff ohne Startmonat'))
+    monkeypatch.setattr(sys, 'argv', ['datev_upload', '--ausführen'])
+    assert u.main() == 1
+    assert '--ab JJJJ-MM' in capsys.readouterr().err
