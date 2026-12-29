@@ -1,0 +1,15 @@
+# Erfundene Einstellungen, als module.belegeingang ins eigene Profil übernehmen.
+ablage: lokal
+eingang: Eingang
+monatsablage: Monatsablage
+gmail:
+  label: Belege
+  suchzeitraum_tage: 30
+  puffer_tage: 7
+  ausgeschlossene_domains: [werbung.example]
+  ausgeschlossene_betreff_muster: [Newsletter, Nutzungsbedingungen]
+  ausgeschlossene_anhang_muster: [Datenschutz, AGB]
+benennung: '{datum}_{partner}_{betrag}_{nummer}'
+zeitplan:
+  cron_utc: '17 6 * * *'
+  gmail_stunde_utc: 5

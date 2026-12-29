@@ -1,0 +1,75 @@
+name: Belegeingang sortieren
+'on':
+  schedule:
+    # Beim Kopieren mit module.belegeingang.zeitplan.cron_utc abgleichen.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      ausfuehren:
+        description: 'Belege tatsächlich umbenennen und verschieben'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: belegeingang
+  cancel-in-progress: false
+jobs:
+  sortieren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      DRIVE_WURZEL_ID: ${{ secrets.DRIVE_WURZEL_ID }}
+      STEUER_SKILLS_PROFIL: ${{ runner.temp }}/firmenprofil.yaml
+      STEUER_SKILLS_DATEN: ${{ runner.temp }}/belegeingang-daten
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r requirements.txt google-api-python-client google-auth
+      - name: Profil bereitstellen und Zeitplan prüfen
+        env:
+          FIRMENPROFIL_YAML: ${{ secrets.FIRMENPROFIL_YAML }}
+          WORKFLOW_PFAD: ${{ github.workflow_ref }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+          p = Path(os.environ['STEUER_SKILLS_PROFIL'])
+          p.write_text(os.environ['FIRMENPROFIL_YAML'], encoding='utf-8')
+          p.chmod(0o600)
+          cfg = yaml.safe_load(p.read_text())['module']['belegeingang']
+          ref = os.environ['WORKFLOW_PFAD'].split('@', 1)[0]
+          workflow = Path('.github/workflows') / ref.rsplit('/', 1)[1]
+          cron = yaml.safe_load(workflow.read_text())['on']['schedule'][0]['cron']
+          if cfg['ablage'] != 'drive' or cron != cfg['zeitplan']['cron_utc']:
+              raise SystemExit('Drive-Ablage oder Zeitplan stimmt nicht mit dem Profil überein.')
+          PY
+      - name: Sortieren
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          AUSFUEHREN: ${{ inputs.ausfuehren }}
+          AUTOMATIK: ${{ vars.BELEGEINGANG_AUTOMATIK }}
+        run: |
+          optionen=()
+          if [[ "$AUSFUEHREN" == 'true' || ( "$EREIGNIS" == 'schedule' && "$AUTOMATIK" == 'ja' ) ]]; then
+            optionen+=(--ausführen)
+          fi
+          python skills/belegeingang/scripts/sortieren.py "${optionen[@]}"
+      - name: Optionalen Laufmonitor benachrichtigen
+        if: always()
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_URL }}
+          ERGEBNIS: ${{ job.status }}
+        run: |
+          if [[ -n "$HEALTHCHECKS_URL" ]]; then
+            suffix=''
+            if [[ "$ERGEBNIS" != 'success' ]]; then suffix='/fail'; fi
+            curl --fail --silent --output /dev/null --max-time 20 "$HEALTHCHECKS_URL$suffix"
+          fi
+# Absichtlich kein SMTP-Versand auf flüchtigen Runnern: gesendet.json muss dauerhaft
+# und exklusiv verfügbar sein. Versand separat aus einem dauerhaften Datenordner.

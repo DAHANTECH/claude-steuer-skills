@@ -1,0 +1,245 @@
+---
+name: belegeingang
+description: "Belegeingang einrichten und prüfen: Gmail-Belege nach Drive übernehmen, nach Monat sortieren, Rechnungen umbenennen und per DATEV-Upload-Mail versenden. Auslöser: Belegeingang, Gmail zu Drive, Belege sortieren, DATEV-Upload, Rechnungen automatisch ablegen."
+---
+
+# Belegeingang
+
+## Wann verwenden
+
+Für einen wiederholbaren Eingang von PDF- und TIFF-Belegen aus Gmail, eine Monatsablage
+nach Belegdatum und den ausdrücklich freigegebenen Versand an DATEV Unternehmen online.
+Upload bedeutet Übermittlung, weder bestätigten DATEV-Eingang noch Buchung oder Abgabe.
+
+Die Skripte laden das Firmenprofil über `scripts/profil.py` im Paket. Alle Einstellungen
+gehören nach `module.belegeingang`. `beispiel.yaml` enthält nur den Inhalt dieses Abschnitts.
+Keine Zugänge oder Firmendaten in diese öffentliche Vorlage schreiben.
+
+## Voraussetzungen je Ausbaustufe
+
+**Stufe 1, von Hand:** Gmail, Google Drive, Firmenprofil und geprüfte Rechnungen.
+Optional DATEV Unternehmen online mit eingerichteter Upload-Mail-Adresse.
+
+**Stufe 2, automatisch:** Python 3.12 mit den Paketabhängigkeiten, Apps Script mit erweitertem
+Drive-Dienst v3, Google-Cloud-Projekt mit aktivierter Drive API und Service-Account,
+GitHub Actions. Die Drive-Umsetzung benötigt zusätzlich `google-api-python-client` und
+`google-auth`. Lokal und in Tests sind diese Bibliotheken nicht erforderlich.
+
+Service-Accounts besitzen keinen eigenen Drive-Speicher. Für das automatische Anlegen von
+Monatsordnern eine **geteilte Ablage** verwenden und dem Service-Account ausreichende Rechte
+zum Erstellen und Verschieben geben. Bei „Meine Ablage“ die Eingangs-, Ablage- und benötigten
+Monatsordner vorab als Nutzer erstellen und für den Service-Account freigeben. Ein fehlender
+Monatsordner kann dort zum Fehler führen. Berechtigungen zuerst mit getrennten Testordnern prüfen.
+Kein stiller Wechsel auf andere Zugangsdaten.
+
+## Einrichtung Schritt für Schritt
+
+### 1. Profil und Ordner, Stufe 1
+
+1. `beispiel.yaml` unter `module.belegeingang` in das eigene, nicht versionierte Firmenprofil
+   übernehmen. `eingang` und `monatsablage` sind unterschiedliche einfache Ordnernamen unter
+   derselben Wurzel. Monatsunterordner heißen `JJJJ-MM`.
+2. In Drive den eigenen Buchhaltungsordner sowie die beiden Unterordner anlegen. Die Wurzel-ID
+   nur beim Nutzer hinterlegen, nie in der Vorlage.
+3. In Gmail einen Filter für die eigenen Belegabsender und Anhänge erstellen. Als Aktion das
+   Label aus `gmail.label` zuweisen. Ausschlussdomains sowie unerwünschte Betreff- und
+   Anhangtexte im Profil pflegen. Die Muster sind **Teilzeichenfolgen ohne Groß-/Kleinschreibung**,
+   keine regulären Ausdrücke. Domains schließen auch ihre Subdomains aus, keine ähnlich benannten Domains.
+4. Anhänge von Hand in den Eingang speichern. Belegdatum, Partner, Betrag einschließlich
+   Währung und Rechnungsnummer am Dokument prüfen. Dann nach dem Belegmonat ablegen.
+5. Benennung gemäß `benennung`; jedes der vier Felder muss genau einmal vorkommen.
+   Betrag mit zwei Nachkommastellen und dreistelliger Währung, z.B. im **erfundenen** Namen
+   `2026-02-14_Musterbüro_42,37EUR_R-8.pdf`. Negative Beträge bleiben negativ.
+
+Für die lokale Umsetzung `ablage: lokal` setzen. Der Eingang liegt unter
+`daten_pfad('belegeingang') / eingang`, die Ablage daneben. `STEUER_SKILLS_DATEN` bestimmt den
+Datenstamm; ohne diese Variable gilt der gemeinsame Paketstandard. `STEUER_SKILLS_PROFIL`
+oder `--profil` bestimmt das Firmenprofil. In Stufe 1 bleiben diese Schritte auch vollständig
+von Hand möglich.
+
+### 2. Belegmetadaten bereitstellen
+
+Die schlanke Fassung liest keine beliebigen PDFs aus. Sie übernimmt verlässliche Metadaten
+oder das eindeutige Eingangsformat `{datum}_{partner}_{betrag}_{nummer}` wie oben. Auch das
+im Profil konfigurierte Ausgabeformat wird eingelesen, damit ein abgebrochener Lauf nach dem
+Umbenennen fortgesetzt werden kann. Umlaute bleiben erhalten; Pfad- und Steuerzeichen werden ersetzt.
+
+Bei anderen Originalnamen die vier Angaben am Beleg prüfen und bereitstellen:
+
+- **Lokal:** `metadaten.json` unter `daten_pfad('belegeingang')`, ein Objekt mit SHA-256 des
+  unveränderten Dateiinhalts als Schlüssel. Der Wert enthält `datum`, `partner`, `betrag`,
+  `nummer`; optional `absender` und `betreff`. Die Inhaltskennung lässt sich mit
+  `hashlib.sha256(datei.read_bytes()).hexdigest()` ermitteln. Die Datei bleibt im privaten Datenordner.
+- **Drive:** In der Dateibeschreibung ein JSON-Objekt `{"belegeingang": {...}}` mit denselben
+  Feldern pflegen. Apps Script trägt dort zunächst nur `absender` und `betreff` ein.
+  Diese Felder beim Ergänzen erhalten, damit Ausschlüsse weiter wirken.
+
+Datum als `JJJJ-MM-TT`, Betrag als Zeichenfolge einschließlich Währung schreiben. Beispielinhalt
+für einen Metadateneintrag, ausschließlich erfunden:
+
+```json
+{"datum":"2026-02-14","partner":"Musterbüro","betrag":"42,37EUR","nummer":"R-8"}
+```
+
+Unvollständige oder ungültige Angaben bleiben als „prüfen“ im Eingang; der Sortierlauf endet
+mit Code 2. Das Maildatum ersetzt niemals das Belegdatum. Dadurch ist die tägliche Sortierung
+vollständig automatisch für Belege mit lesbarem Namen oder bereitgestellten Metadaten.
+Für beliebige rohe Rechnungs-PDFs bleibt die Metadatenprüfung ein manueller Schritt.
+
+### 3. Apps Script, Stufe 2
+
+1. Auf `script.google.com` ein eigenes Projekt anlegen und `vorlagen/gmail_zu_drive.gs` einfügen.
+2. Unter „Dienste“ die **Drive API v3** hinzufügen. Die Drive API auch im zugehörigen Cloud-Projekt
+   aktivieren, falls das Projekt einen eigenen Cloud-Zugang nutzt.
+3. Unter Projekteinstellungen die folgenden Script Properties setzen:
+
+   | Eigenschaft | Wert |
+   |---|---|
+   | `BELEGEINGANG_JSON` | JSON des vollständigen Profilabschnitts `module.belegeingang` |
+   | `DRIVE_WURZEL_ID` | ID des Ordners mit Eingang und Monatsablage |
+   | `AUSFÜHREN` | zuerst `nein`; erst nach geprüftem Probelauf `ja` |
+
+   JSON kann lokal aus dem YAML-Profil erzeugt werden. Geheimnisse gehören weder in den
+   Quellcode noch in Git. Nach Profiländerungen die Property erneut übertragen.
+4. `gmailZuDrive` manuell starten, die Google-Berechtigungen prüfen und erteilen.
+   Mit `AUSFÜHREN=nein` liest das Script nur und meldet die Anzahl geeigneter neuer Anhänge.
+5. Nach Freigabe `AUSFÜHREN=ja` setzen, erneut starten und den Eingang prüfen.
+6. `triggerEinrichten` einmal ausführen. Der tägliche Trigger verwendet
+   `zeitplan.gmail_stunde_utc` in UTC. Apps Script führt innerhalb eines Zeitfensters aus,
+   nicht minutengenau. Vorhandene Trigger werden nicht doppelt angelegt. Eine geänderte Stunde
+   im Trigger-Menü aktualisieren und doppelte Trigger vermeiden.
+7. Script-Ausführungen und Google-Fehlermeldungen beobachten. Das Suchfenster umfasst
+   `suchzeitraum_tage + puffer_tage`. Nach längerem Ausfall das Fenster vorübergehend vergrößern.
+
+Anhänge bekommen eine stabile Quellenkennung in privaten Drive-Dateieigenschaften. Sie bleibt
+beim Umbenennen und Verschieben erhalten. Ein Abbruch beim zweiten Anhang wiederholt den ersten
+nicht. Das gleiche Apps-Script-Projekt weiterverwenden: Bei einem neuen Projekt sind private
+Dateieigenschaften möglicherweise nicht sichtbar. Inhalte, die in verschiedenen Nachrichten
+erneut eintreffen, erkennt anschließend die Sortierung als Dubletten.
+
+### 4. Service-Account und GitHub-Workflow
+
+1. In einem eigenen Google-Cloud-Projekt die Drive API aktivieren, einen Service-Account anlegen
+   und dessen JSON-Schlüssel sicher herunterladen. Eingang und Monatsablage bzw. die geteilte
+   Ablage für seine Mail-Adresse freigeben. Für Produktionsdaten nur die erforderlichen Ordner freigeben.
+2. In den GitHub-Repository-Einstellungen unter Secrets and variables → Actions anlegen:
+   `GOOGLE_SERVICE_ACCOUNT_JSON` (vollständiges Schlüssel-JSON), `DRIVE_WURZEL_ID` und
+   `FIRMENPROFIL_YAML` (vollständiges privates Firmenprofil, darin `ablage: drive`).
+3. `vorlagen/belegeingang-sync.yml` nach `.github/workflows/belegeingang-sync.yml` im eigenen
+   Klon kopieren. Die tägliche `cron`-Zeile aus `zeitplan.cron_utc` übernehmen.
+   GitHub kann den Zeitplan nicht aus dem Profil-Secret dynamisch lesen; die Vorlage prüft
+   deshalb die Übereinstimmung bei jedem Lauf. Bei Änderungen beide Stellen aktualisieren.
+4. Zunächst manuell unter Actions starten und „Belege tatsächlich umbenennen und verschieben“
+   ausgeschaltet lassen. Den Plan prüfen. Danach einen manuellen Schreibtest mit isolierten,
+   erfundenen Testbelegen freigeben. Für täglichen Schreibbetrieb die Repository-Variable
+   `BELEGEINGANG_AUTOMATIK` auf `ja` setzen. Ohne sie bleibt auch der tägliche Lauf ein Probelauf.
+5. Die Workflow-Datei muss auf dem Standardbranch liegen. Forks können deaktivierte Zeitpläne
+   haben; unter Actions kontrollieren. Bei öffentlichen Repositories kann GitHub Zeitpläne nach
+   60 Tagen ohne Repository-Aktivität deaktivieren. Die Vorlage erzeugt keine Heartbeat-Commits.
+6. Optional einen täglichen Monitor mit angemessener Toleranz anlegen und dessen Ping-URL als
+   Secret `HEALTHCHECKS_URL` setzen. Erfolg und Fehler werden gemeldet; auch das vollständige
+   Ausbleiben eines Laufs muss der Monitor alarmieren. Der Ping beweist keinen DATEV-Eingang.
+
+Nur ein schreibender Sortierer je Ablage: Die Workflow-Vorlage verhindert überlappende eigene
+Läufe. Keine zweite Workflow-Kopie oder gleichzeitige lokale Drive-Sortierung betreiben.
+Die lokale Laufsperre koordiniert keine getrennten Rechner. Drive bietet hier keine gemeinsame
+Transaktion für Inhaltsprüfung, Umbenennen und Verschieben.
+
+### 5. DATEV-Upload-Adresse und SMTP
+
+1. In DATEV Unternehmen online den richtigen Bestand öffnen. Unter Belege → Einstellungen →
+   Upload Mail die Konfiguration aufrufen; je nach Oberfläche den Menüpunkt suchen.
+   Für den Belegtyp Rechnungseingang die Zieladresse nachsehen und den eigenen Versandabsender
+   freischalten bzw. bestätigen. Aktuellen Klickweg im unten verlinkten DATEV-Tutorial prüfen.
+2. Die kopierte Zieladresse als `datev_upload_adresse` ins private Profil eintragen.
+   Ohne dieses Feld bleibt der Upload ausgeschaltet. Schema und Skript prüfen eine einzelne
+   Adresse mit der Domain `uploadmail.datev.de`; damit sind weder Bestand noch Berechtigung verifiziert.
+3. SMTP-Zugang ausschließlich über Umgebungsvariablen bereitstellen:
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_ABSENDER`.
+   Erlaubt sind Port 465 mit direktem TLS und Port 587 mit STARTTLS. Beim Mailanbieter den
+   passenden SMTP-Zugang bzw. ein App-Passwort anlegen. Keine Passwörter anzeigen oder in Profil,
+   Quellcode, Logs und Versionsverwaltung schreiben.
+4. Vor Versand Inhalt und Empfänger prüfen und den Versand freigeben. Alle PDF-/TIFF-Dateien
+   der Monatsordner gelten als Versandbestand, auch ältere noch nicht protokollierte Belege.
+   Die lokale `.txt`-Testform wird nie versendet. Ausschlüsse anhand vorhandener Metadaten gelten weiter.
+5. Den Probelauf ausführen. Erst danach ausdrücklich mit `--ausführen` senden.
+   Je Beleg wird eine Mail gesendet. Anschließend die DATEV-Quittung und den Eingang im richtigen
+   Bestand prüfen; fehlende Quittung ist kein Beweis, dass die Mail nicht angekommen ist.
+
+Der Versandstatus liegt ausschließlich in `daten_pfad('belegeingang', 'gesendet.json')`.
+Dieser Ordner muss dauerhaft, privat, gesichert und für alle Versandläufe derselbe sein.
+Der mitgelieferte Workflow **sortiert nur**: Auf flüchtigen GitHub-Runnern würde eine lokale
+Statusdatei beim nächsten Lauf fehlen. DATEV-Versand daher bei Bedarf separat vom Rechner mit
+dauerhaftem Datenordner starten; für Drive reicht dabei Lesezugriff mit dem Service-Account.
+Kein täglicher Versand per flüchtigem Cache, kein Status in einem öffentlichen Artifact.
+
+## Ablauf
+
+Aus der Paketwurzel, Pfade relativ zu diesem Skill:
+
+```bash
+python skills/belegeingang/scripts/sortieren.py
+python skills/belegeingang/scripts/sortieren.py --ausführen
+python skills/belegeingang/scripts/datev_upload.py
+python skills/belegeingang/scripts/datev_upload.py --ausführen
+```
+
+Innerhalb dieses Skill-Ordners lauten die Skripte `scripts/sortieren.py` und
+`scripts/datev_upload.py`. `--profil` wählt bei beiden eine andere Profildatei.
+Ohne `--ausführen` werden weder Ordner noch Statusdateien geschrieben, Dateien verschoben
+oder Mails gesendet. Die Ablageadapter erzwingen diesen Schreibschutz zusätzlich selbst.
+
+Die Sortierung vergleicht SHA-256 über den vollständigen Inhalt, auch mit der gesamten
+Monatsablage. Gleicher Inhalt unter anderem Namen wird nicht erneut abgelegt. Dubletten bleiben
+zur manuellen Prüfung im Eingang. Unterschiedliche Inhalte mit gleichem Zielnamen erhalten eine
+Inhaltskennung am Dateinamen; bestehende Belege werden nicht überschrieben.
+
+Bei Versandfehlern bleibt der Status `begonnen` erhalten. Eine erneute Ausführung sendet diesen
+Beleg **nicht erneut**, sondern verlangt Prüfung. SMTP kann keine garantierte Genau-einmal-Zustellung
+zusammen mit einer lokalen Statusdatei bieten. Zuerst DATEV-Quittung, Gesendet-Ordner und Empfänger
+prüfen. Nach gesichertem Empfang den betreffenden Status im privaten JSON auf `gesendet` setzen.
+Nur bei sicher ausgeschlossenem Versand und erneuter Freigabe den einzelnen Eintrag für einen
+neuen Versuch entfernen; vorher den Status sichern. Niemals pauschal `gesendet.json` zurücksetzen.
+Eine nach Absturz verbleibende `.lock`-Datei erst nach Ausschluss eines laufenden Prozesses entfernen.
+
+## Grenzen
+
+- Keine OCR, KI-Dokumentauswertung, Betragsraten oder steuerliche Klassifizierung. Falsche,
+  aber formal gültige Metadaten lassen sich ohne Dokumentprüfung nicht erkennen.
+- Kein Lieferantenkatalog, firmeneigenes Routing, Fahrtenbuch, Lexoffice, Ausgangsbeleg- oder
+  Sonstige-Routing, DATEV-Kontozuordnung oder automatischer Belegdaten-Nachtrag aus den Quellen.
+- Bytegleiche Dateien werden erkannt; unterschiedliche Scans derselben Rechnung nicht.
+- Keine Löschung von Dubletten und keine Behördenabgabe. Größen- und Formatgrenzen des
+  eingerichteten Mailanbieters und DATEV vor dem Einsatz prüfen; Fehler führen nicht zu blindem Neuversand.
+- Vollständige Dateiinhalte werden für den Vergleich gelesen. Für sehr große Bestände ist diese
+  schlanke Umsetzung entsprechend langsam und speicherintensiv.
+- Lokale Umbenennungen verwenden Hardlinks zum Schutz vor Überschreiben. Eingang und Monatsablage
+  müssen auf demselben Dateisystem liegen; Symlinks werden abgewiesen.
+- Die Tests nutzen erfundene Daten und Dienstattrappen. Sie belegen keine produktiven Zugriffsrechte,
+  Google-Freigaben, SMTP-Zustellung oder DATEV-Verarbeitung.
+
+## Fundstellen
+
+Technischer Dokumentationsstand: 29.12.2026. Dieses Modul enthält keine Steuerregeln oder
+steuerliche Beurteilung von Belegen.
+
+- [DATEV: Upload Mail einrichten](https://tour.datev.de/belege/belege-digitalisieren/belegupload-einrichten/datev-upload-mail)
+- [Google: GmailApp und paginierte Suche](https://developers.google.com/apps-script/reference/gmail/gmail-app)
+- [Google: Drive-Ordner und Service-Account-Grenzen](https://developers.google.com/workspace/drive/api/guides/folder)
+- [GitHub: zeitgesteuerte Workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- [GitHub: deaktivierte Workflows wieder aktivieren](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
+
+Bestandsentscheidung: Die im Auftrag genannten privaten Eingangsskripte und Upload-Skills wurden
+nur gelesen. Übernommen wurden Verfahren für paginierte Gmail-Suche, Ausschlüsse, Rohablage,
+Monatssortierung und Inhaltsvergleich. Keine privaten Daten, Anbieterlisten oder Kennungen übernommen.
+
+Prüfung aus der Paketwurzel:
+
+```bash
+python -m pytest -q skills/belegeingang && node --test skills/belegeingang/vorlagen/
+python -m pytest -q
+python scripts/profil.py --musterfirma
+python scripts/leak_check.py
+```
+
+`vorlagen/package.json` dient ausschließlich als Einstieg für den vorgegebenen Node-Verzeichnisaufruf.
