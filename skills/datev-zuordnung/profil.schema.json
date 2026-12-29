@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sonderfälle": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["art", "partner", "verwendungszweck", "währung", "richtung", "nachweis"],
+        "properties": {
+          "art": {"enum": ["bankgebühr", "zahlungsdienst-auszahlung", "steuerzahlung"]},
+          "partner": {"type": "string", "pattern": "\\S"},
+          "verwendungszweck": {"type": "string", "pattern": "\\S"},
+          "währung": {"type": "string", "pattern": "^[A-Z]{3}$"},
+          "richtung": {"enum": ["eingang", "ausgang"]},
+          "nachweis": {"type": "string", "pattern": "\\S"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,175 @@
+"""Alle Beträge, Namen und IDs dieser Tests sind erfunden."""
+import csv
+import importlib.util
+import io
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+spec = importlib.util.spec_from_file_location('abgleich_test', ROOT / 'skills/datev-zuordnung/scripts/abgleich.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+@pytest.fixture
+def daten():
+    u = dict(id='u1', datum='2026-04-12', betrag='-42,17', währung='EUR', partner='Wolkenwerk',
+             verwendungszweck='Rechnung TEST-17', beleg_id='', geprüft='nein')
+    b = dict(id='b1', datum='2026-04-10', betrag='42.17', währung='EUR', partner='Wolkenwerk',
+             rechnungsnummer='TEST-17', richtung='ausgang', umsatz_id='', bezahlt='nein',
+             verbucht='nein', inhalt_geprüft='ja')
+    return u, b
+
+
+def test_exakter_treffer(daten):
+    u, b = daten
+    assert m.abgleichen([u], [b], {})['sichere_buchungen'][0]['status'] == 'ZUORDNEN'
+
+
+@pytest.mark.parametrize('feld,wert', [('betrag', '-42.18'), ('datum', '2026-04-14'),
+    ('verwendungszweck', 'Rechnung TEST-170'), ('partner', 'Anderer Betrieb'),
+    ('währung', 'USD'), ('betrag', '42.17')])
+def test_jede_regel_verletzt(daten, feld, wert):
+    u, b = daten
+    u[feld] = wert
+    ergebnis = m.abgleichen([u], [b], {})
+    assert not ergebnis['sichere_buchungen']
+    assert ergebnis['unsichere_faelle']
+
+
+@pytest.mark.parametrize('tag', ['2026-04-07', '2026-04-13'])
+def test_datumsgrenzen(daten, tag):
+    u, b = daten
+    u['datum'] = tag
+    assert m.abgleichen([u], [b], {})['sichere_buchungen']
+
+
+@pytest.mark.parametrize('wert', ['NaN', 'Infinity', '1e2', '42.171', '1.000,00', '0'])
+def test_ungültiger_betrag(daten, wert):
+    u, b = daten
+    u['betrag'] = wert
+    assert m.abgleichen([u], [b], {})['fehler']
+
+
+def test_keine_mehrfachverwendung(daten):
+    u, b = daten
+    result = m.abgleichen([u, dict(u, id='u2')], [b], {})
+    assert len(result['unsichere_faelle']) == 2
+    assert not result['sichere_buchungen']
+    result = m.abgleichen([u], [b, dict(b, id='b2')], {})
+    assert result['unsichere_faelle']
+
+
+def test_doppelte_ids_sperren(daten):
+    u, b = daten
+    assert len(m.abgleichen([u, u], [b], {})['fehler']) == 2
+    assert not m.abgleichen([u], [b, b], {})['sichere_buchungen']
+
+
+@pytest.mark.parametrize('änderung', [dict(umsatz_id='anderer'), dict(bezahlt='ja'), dict(verbucht='ja')])
+def test_belegstatus_sperrt(daten, änderung):
+    u, b = daten
+    b.update(änderung)
+    assert not m.abgleichen([u], [b], {})['sichere_buchungen']
+
+
+def test_bestehende_zuordnung_und_wiederholung(daten):
+    u, b = daten
+    u['beleg_id'], b['umsatz_id'], b['bezahlt'] = 'b1', 'u1', 'ja'
+    result = m.abgleichen([u], [b], {})
+    assert result['sichere_buchungen'][0]['status'] == 'BEREITS_ZUGEORDNET'
+    assert m.abgleichen([u], [b], {}) == result
+    u['beleg_id'] = 'falsch'
+    assert not m.abgleichen([u], [b], {})['sichere_buchungen']
+
+
+@pytest.mark.parametrize('art', ['bankgebühr', 'zahlungsdienst-auszahlung', 'steuerzahlung'])
+def test_sonderfall_nur_mit_profilregel(daten, art):
+    u, _ = daten
+    regel = dict(art=art, partner=u['partner'], verwendungszweck=u['verwendungszweck'],
+                 währung='EUR', richtung='ausgang', nachweis='Erfundener Auszug geprüft')
+    profil = {'module': {'datev-zuordnung': {'sonderfälle': [regel]}}}
+    assert m.abgleichen([u], [], profil)['sichere_buchungen'][0]['status'] == 'SONDERFALL'
+    assert not m.abgleichen([u], [], {})['sichere_buchungen']
+    u['verwendungszweck'] += ' anderer Vorgang'
+    assert not m.abgleichen([u], [], profil)['sichere_buchungen']
+
+
+def csv_text(zeilen, felder):
+    datei = io.StringIO()
+    writer = csv.DictWriter(datei, fieldnames=felder, delimiter=';')
+    writer.writeheader()
+    writer.writerows(zeilen)
+    return datei.getvalue()
+
+
+def test_cli_drei_listen_und_wiederholung(daten, tmp_path, monkeypatch, capsys):
+    u, b = daten
+    bank = [u, dict(u, id='u2', betrag='-43.17'),
+            dict(u, id='u3', partner='Fremdwerk', verwendungszweck='Unbekannt')]
+    bankpfad, belegpfad, profilpfad = [tmp_path / name for name in ('bank.csv', 'belege.csv', 'profil.yaml')]
+    bankpfad.write_text(csv_text(bank, m.BANK), encoding='utf-8')
+    belegpfad.write_text(csv_text([b], m.BELEG), encoding='utf-8')
+    from scripts.profil import lade_musterfirma
+    profilpfad.write_text(yaml.safe_dump(lade_musterfirma(), allow_unicode=True), encoding='utf-8')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
+    args = ['--profil', str(profilpfad), '--umsätze', str(bankpfad), '--belege', str(belegpfad)]
+    assert m.main(args) == 0
+    ausgaben = sorted((tmp_path / 'daten/datev').glob('*.csv'))
+    assert len(ausgaben) == 3
+    vorher = [p.read_bytes() for p in ausgaben]
+    assert all(len(list(csv.DictReader(p.open(), delimiter=';'))) == 1 for p in ausgaben)
+    assert m.main(args) == 0
+    assert vorher == [p.read_bytes() for p in ausgaben]
+    assert 'Fortschritt 3/3' in capsys.readouterr().err
+
+
+def test_fehlende_eingabe_schreibt_nichts(tmp_path, monkeypatch):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'aus'))
+    assert m.main(['--profil', str(tmp_path / 'fehlt'), '--umsätze', 'fehlt', '--belege', 'fehlt']) == 1
+    assert not (tmp_path / 'aus').exists()
+
+
+def test_kaputter_csv_kopf(tmp_path):
+    pfad = tmp_path / 'kaputt.txt'
+    pfad.write_text('id;id\nx;y\n')
+    with pytest.raises(ValueError):
+        m.csv_lesen(pfad, m.BANK)
+
+
+def test_ungültiger_beleg_blockiert_sichere_treffer(daten):
+    u, b = daten
+    result = m.abgleichen([u], [b, dict(b, id='b2', datum='unbekannt')], {})
+    assert result['fehler'] and result['unsichere_faelle']
+    assert not result['sichere_buchungen']
+
+
+def test_falsche_vorhandene_zuordnung(daten):
+    u, b = daten
+    u.update(beleg_id='b1', betrag='-43.17')
+    assert m.abgleichen([u], [b], {})['fehler'][0]['status'] == 'FEHLER'
+
+
+def test_sonderfall_mehrdeutig_und_richtung(daten):
+    u, _ = daten
+    regel = dict(art='bankgebühr', partner=u['partner'], verwendungszweck=u['verwendungszweck'],
+                 währung='EUR', richtung='eingang', nachweis='Erfundener Nachweis')
+    profil = {'module': {'datev-zuordnung': {'sonderfälle': [regel]}}}
+    assert not m.abgleichen([u], [], profil)['sichere_buchungen']
+    regel['richtung'] = 'ausgang'
+    profil['module']['datev-zuordnung']['sonderfälle'].append(dict(regel))
+    assert m.abgleichen([u], [], profil)['unsichere_faelle']
+
+
+@pytest.mark.parametrize('seite', ['bank', 'beleg'])
+def test_einseitige_verknüpfung_nicht_nochmal_zuordnen(daten, seite):
+    u, b = daten
+    if seite == 'bank':
+        u['beleg_id'] = 'b1'
+    else:
+        b['umsatz_id'] = 'u1'
+    ergebnis = m.abgleichen([u], [b], {})
+    assert ergebnis['unsichere_faelle']
+    assert not ergebnis['sichere_buchungen']
