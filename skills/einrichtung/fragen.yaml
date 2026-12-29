@@ -1,0 +1,498 @@
+hinweis: Höchstens vier Fragen je Runde; unbekannt ist weder nein noch null. Strukturzeilen
+  und Ableitungen nicht abfragen. Schemawerte dienen nur der Zuordnung der Antwort.
+blöcke:
+  Person:
+  - feldpfad: version
+    frage: Welche Profilversion wird verwendet?
+    erklärung: Die Versionsnummer macht das Profil für die Prüfprogramme lesbar.
+    bedingung: Nicht fragen; aus dem Kernschema const 1 übernehmen.
+    ableitung: 1
+  - feldpfad: person
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: person.vorname
+    frage: Wie lautet dein Vorname?
+    erklärung: Damit das Profil die verantwortliche Person richtig bezeichnet.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: person.nachname
+    frage: Wie lautet dein Nachname?
+    erklärung: Damit persönliche Steuerangaben eindeutig zugeordnet werden.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: person.familienstand
+    frage: Welchen Familienstand hast du?
+    erklärung: Davon hängt ab, welche persönlichen Steuerfragen passen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - ledig
+    - verheiratet
+    - eingetragene_partnerschaft
+    - getrennt_lebend
+    - geschieden
+    - verwitwet
+  - feldpfad: person.zusammenveranlagung
+    frage: Werdet ihr gemeinsam zur Einkommensteuer veranlagt?
+    erklärung: Das verhindert falsche Annahmen bei persönlichen Empfehlungen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur bei Ehe oder
+      eingetragener Partnerschaft und passendem Rechtsraum; sonst nicht unterstellen.
+    pflicht: false
+  - feldpfad: person.kinder
+    frage: Wie viele Kinder hast du?
+    erklärung: Kinder können für persönliche Steuerfragen eine Rolle spielen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: person.kirchensteuer
+    frage: Bist du kirchensteuerpflichtig?
+    erklärung: Das beeinflusst persönliche Steuerberechnungen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: person.krankenversicherung
+    frage: Wie bist du krankenversichert?
+    erklärung: Das hilft, Vorsorgeaufwendungen richtig einzuordnen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - gesetzlich_pflicht
+    - gesetzlich_freiwillig
+    - privat
+  - feldpfad: person.bundesland
+    frage: In welchem Bundesland wohnst du?
+    erklärung: Einige persönliche Steuerregeln hängen vom Wohnort ab.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: person.weitere_einkünfte
+    frage: Welche Einkünfte hast du neben dieser Firma?
+    erklärung: Empfehlungen sollen deine übrigen Einkünfte berücksichtigen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+    schemawerte:
+    - nichtselbstständig
+    - selbstständig_freiberuflich
+    - gewerblich_weitere
+    - vermietung
+    - kapital
+    - rente
+    - sonstige
+  Firma:
+  - feldpfad: firma
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: firma.name
+    frage: Wie heißt deine Firma offiziell?
+    erklärung: Der Name wird für die eigenen Unterlagen gebraucht.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: firma.rechtsform
+    frage: Welche Rechtsform hat deine Firma?
+    erklärung: Davon hängen Buchführung und passende Module ab.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - einzelunternehmen
+    - freiberufler
+    - gbr
+    - ohg
+    - kg
+    - gmbh
+    - ug
+    - gmbh_co_kg
+    - at_einzelunternehmen
+    - at_gmbh
+  - feldpfad: firma.sitzland
+    frage: Hat deine Firma ihren Sitz in Deutschland oder Österreich?
+    erklärung: So verwenden wir die zum Land passenden Abläufe.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - DE
+    - AT
+  - feldpfad: firma.anschrift
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: firma.anschrift.straße
+    frage: Wie lautet die Straße mit Hausnummer deiner Firma?
+    erklärung: Damit die Firmenanschrift vollständig ist.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: firma.anschrift.plz
+    frage: Wie lautet die Postleitzahl der Firma?
+    erklärung: Sie gehört zur offiziellen Firmenanschrift.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: firma.anschrift.ort
+    frage: In welchem Ort sitzt die Firma?
+    erklärung: Damit Unterlagen den richtigen Firmensitz nennen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: firma.tätigkeit
+    frage: Was macht deine Firma in einem Satz?
+    erklärung: So lassen sich passende Abläufe und offene Sonderfälle erkennen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: firma.gründung
+    frage: Wann wurde deine Firma gegründet?
+    erklärung: Das kann den Beginn der Aufzeichnungen erklären.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Optional, wenn
+      für den Aufzeichnungsbeginn benötigt.
+    pflicht: false
+  - feldpfad: firma.finanzamt
+    frage: Welches Finanzamt ist zuständig?
+    erklärung: Das hilft bei der Vorbereitung von Behördennachrichten.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur wenn Behördenunterlagen
+      vorbereitet werden oder bereits bekannt.
+    pflicht: false
+  - feldpfad: firma.steuernummer
+    frage: Welche Steuernummer steht auf deinem Bescheid?
+    erklärung: Behördenunterlagen brauchen die belegte Zuordnung.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur bei Behördenbedarf
+      und vorhandener Zuteilung; aus Bescheid übernehmen.
+    pflicht: false
+  - feldpfad: firma.ust_idnr
+    frage: Welche eigene Umsatzsteuer-Identifikationsnummer wurde dir zugeteilt?
+    erklärung: Grenzüberschreitende Abläufe können diese Kennung benötigen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei vorhandener
+      Kennung oder Bedarf im Fachmodul; unbekannt bleibt offen.
+    pflicht: false
+  - feldpfad: firma.eori
+    frage: Welche EORI-Nummer wurde deiner Firma zugeteilt?
+    erklärung: Bei Zollvorgängen kann diese Kennung nötig sein.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur bei Zollvorgängen
+      und vorhandener Kennung.
+    pflicht: false
+  - feldpfad: firma.email_buchhaltung
+    frage: Welche E-Mail-Adresse nutzt du für die Buchhaltung?
+    erklärung: Damit spätere Abläufe das richtige Postfach verwenden.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  Steuer:
+  - feldpfad: steuer
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: steuer.gewinnermittlung
+    frage: Ermittelst du den Gewinn mit einer Einnahmenüberschussrechnung oder einer
+      Bilanz?
+    erklärung: Das bestimmt, wie die Steuerunterlagen vorbereitet werden.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur wenn nicht
+      aus bestätigter Rechtsform ableitbar; bei gmbh, ug, gmbh_co_kg oder at_gmbh
+      bilanz erklären und übernehmen, Widerspruch klären.
+    pflicht: true
+    schemawerte:
+    - euer
+    - bilanz
+  - feldpfad: steuer.kleinunternehmer
+    frage: Nutzt du die Kleinunternehmerregelung?
+    erklärung: Das beeinflusst Umsatzsteuer und Vorsteuer.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: steuer.versteuerung
+    frage: Versteuerst du nach vereinbarten Entgelten oder nach Zahlungseingang?
+    erklärung: Damit die Umsatzsteuer dem richtigen Zeitraum zugeordnet wird.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - soll
+    - ist
+  - feldpfad: steuer.ustva_turnus
+    frage: Gibst du Voranmeldungen monatlich, vierteljährlich oder gar nicht ab?
+    erklärung: Daraus ergeben sich die passenden Vorbereitungsabläufe.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - monatlich
+    - vierteljährlich
+    - keine
+  - feldpfad: steuer.dauerfristverlängerung
+    frage: Hast du eine Dauerfristverlängerung?
+    erklärung: Sie beeinflusst die Planung deiner Voranmeldungen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur bei deutschem
+      Voranmeldeturnus ungleich keine.
+    pflicht: false
+  - feldpfad: steuer.vorauszahlungen_est
+    frage: Sind Einkommensteuer-Vorauszahlungen festgesetzt?
+    erklärung: Das hilft bei Empfehlungen auf Basis deiner Bescheide.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  Verkauf:
+  - feldpfad: verkauf
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: verkauf.leistungsarten
+    frage: Verkaufst du Waren, digitale Inhalte oder Dienstleistungen?
+    erklärung: Die Art der Leistung entscheidet über passende Prüfungen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - physische_ware
+    - digitale_ware
+    - dienstleistung
+    - beratung_online
+    - heilberuf
+  - feldpfad: verkauf.kunden
+    frage: Verkaufst du an Privatkunden, Geschäftskunden oder beide?
+    erklärung: Grenzüberschreitende Abläufe unterscheiden sich nach Kundentyp.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - b2c
+    - b2b
+  - feldpfad: verkauf.verkaufsländer
+    frage: In welchen Ländern sitzen deine Kunden?
+    erklärung: Damit wir Auslandsumsätze gezielt prüfen können.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: verkauf.oss
+    frage: Nimmst du am One-Stop-Shop teil?
+    erklärung: Nur bei bestätigter Teilnahme wählen wir das OSS-Modul.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  - feldpfad: verkauf.auslandsregistrierungen
+    frage: In welchen anderen Ländern ist deine Firma steuerlich registriert?
+    erklärung: Eine österreichische Registrierung kann ein zusätzliches Steuerpaket
+      erfordern.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  - feldpfad: verkauf.reverse_charge_eingang
+    frage: Beziehst du Leistungen von Firmen aus dem Ausland?
+    erklärung: Dabei kann Umsatzsteuer beim Empfänger entstehen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  Systeme:
+  - feldpfad: systeme
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: systeme.shops
+    frage: Über welche Shops oder Marktplätze verkaufst du?
+    erklärung: So wissen wir, wo Verkaufsunterlagen herkommen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - shopify
+    - woocommerce
+    - amazon
+    - etsy
+    - ebay
+    - digistore24
+    - copecart
+    - keiner
+    - sonstiger
+  - feldpfad: systeme.zahlungen
+    frage: Über welche Wege bezahlen deine Kunden?
+    erklärung: Damit beim späteren Abgleich kein Zahlungsweg fehlt.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - stripe
+    - paypal
+    - klarna
+    - überweisung
+    - lastschrift
+    - sumup
+    - bar
+    - sonstige
+  - feldpfad: systeme.bank
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: systeme.bank.name
+    frage: Bei welcher Bank liegt dein Geschäftskonto?
+    erklärung: Das hilft, die richtigen Kontoauszüge bereitzustellen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+  - feldpfad: systeme.bank.kontoauszug_format
+    frage: In welchem Dateiformat kannst du Kontoauszüge herunterladen?
+    erklärung: So erkennen wir, ob der Abgleich vorbereitet werden kann.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+    schemawerte:
+    - csv
+    - camt053
+    - mt940
+    - pdf
+    - unbekannt
+  - feldpfad: systeme.buchhaltung
+    frage: Welches Buchhaltungsprogramm nutzt du?
+    erklärung: DATEV-Module passen nur zu DATEV Unternehmen online.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - datev_unternehmen_online
+    - lexoffice
+    - sevdesk
+    - buchhaltungsbutler
+    - keine
+    - sonstige
+  - feldpfad: systeme.datev_zugang
+    frage: Läuft dein DATEV-Zugang über einen Steuerberater oder unabhängig davon?
+    erklärung: Damit der richtige Einrichtungsweg verwendet wird.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei DATEV und unbekanntem
+      Zugang; bestätigtes Fehlen jedes DATEV-Zugangs als keiner übernehmen, nicht
+      allein aus anderer Buchhaltung folgern.
+    pflicht: true
+    schemawerte:
+    - über_steuerberater
+    - ohne_steuerberater
+    - keiner
+  - feldpfad: systeme.steuerberater
+    frage: Arbeitest du mit einem Steuerberater zusammen?
+    erklärung: Das klärt die Zuständigkeit bei Vorbereitung und Übergabe.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur wenn nicht
+      bekannt; aus datev_zugang über_steuerberater folgt true.
+    pflicht: true
+  - feldpfad: systeme.fahrzeug
+    frage: Nutzt du kein Fahrzeug, einen Privatwagen betrieblich oder einen Firmenwagen?
+    erklärung: Nur mit betrieblicher Fahrzeugnutzung ist das Fahrtenbuchmodul relevant.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - keins
+    - privatfahrzeug_betrieblich_genutzt
+    - firmenwagen_betriebsvermögen
+  - feldpfad: systeme.fahrtenbuch
+    frage: Wie zeichnest du deine Fahrten auf?
+    erklärung: Der vorhandene Rechner verarbeitet Driversnote-Exporte.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur bei Fahrzeug;
+      bei fahrzeug keins den Wert keins erklären und übernehmen.
+    pflicht: true
+    schemawerte:
+    - driversnote
+    - papier
+    - anderes_app
+    - keins
+  Werkzeuge:
+  - feldpfad: werkzeuge
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: werkzeuge.stufe
+    frage: Möchtest du von Hand arbeiten, Automatik mit Claude Code nutzen oder zusätzlich
+      Gedächtnis und Zweitprüfung einsetzen?
+    erklärung: So richten wir nur Abläufe ein, für die deine Werkzeuge ausreichen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - 1
+    - 2
+    - 3
+  - feldpfad: werkzeuge.betriebssystem
+    frage: Nutzt du macOS, Windows oder Linux?
+    erklärung: Damit die Anleitung für deine Speicherorte passt.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+    schemawerte:
+    - macos
+    - windows
+    - linux
+  - feldpfad: werkzeuge.google_drive_wurzel
+    frage: Wie soll dein eigener Drive-Ordner für Buchhaltung heißen?
+    erklärung: Die Belegablage braucht einen eindeutig gewählten Ort.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+  - feldpfad: werkzeuge.gedächtnis
+    frage: Möchtest du Notizen als Markdown, in Obsidian oder in gbrain führen?
+    erklärung: So bleibt das Arbeitswissen an deinem gewählten privaten Ort.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Wenn der private
+      Notizort noch nicht feststeht; Obsidian und gbrain sind optional.
+    pflicht: false
+    schemawerte:
+    - markdown
+    - obsidian
+    - gbrain
+  - feldpfad: werkzeuge.zweitprüfung
+    frage: Soll Codex als zusätzliche Zweitprüfung dienen?
+    erklärung: Das ist eine optionale Ergänzung und keine Voraussetzung.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Nur wenn eine zusätzliche
+      Zweitprüfung gewünscht ist; Stufe 3 ist keine Zustimmung.
+    pflicht: false
+    schemawerte:
+    - keine
+    - codex
+  Empfehlungen:
+  - feldpfad: empfehlungen
+    frage: Welche Angaben gehören in diesen Gesprächsblock?
+    erklärung: Die einzelnen Fragen darunter bilden zusammen diesen Profilabschnitt.
+    bedingung: Nicht gesondert fragen; aus den bestätigten Unterfeldern zusammensetzen.
+    pflicht: true
+  - feldpfad: empfehlungen.steuergestaltung
+    frage: Möchtest du Steuertipps ausschalten, nur auf Nachfrage erhalten oder passend
+      zur Arbeit vorgeschlagen bekommen?
+    erklärung: Damit Empfehlungen nur in deinem gewünschten Umfang erfolgen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - aus
+    - auf_nachfrage
+    - proaktiv
+  - feldpfad: empfehlungen.vermögensschutz
+    frage: Möchtest du Hinweise zum Vermögensschutz ausschalten, nur auf Nachfrage
+      erhalten oder passend zur Arbeit vorgeschlagen bekommen?
+    erklärung: Diese Zustimmung wird getrennt von Steuertipps festgehalten.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: false
+    schemawerte:
+    - aus
+    - auf_nachfrage
+    - proaktiv
+  - feldpfad: empfehlungen.risikoneigung
+    frage: Sollen Empfehlungen vorsichtig, ausgewogen oder auch mit ausdrücklich benannten
+      Streitfragen ausfallen?
+    erklärung: Damit Vorschläge deiner gewünschten Risikoneigung entsprechen.
+    bedingung: Nur wenn noch nicht bekannt oder sicher abgeleitet. Bei Unsicherheit
+      offen lassen und die benötigte Quelle benennen.
+    pflicht: true
+    schemawerte:
+    - vorsichtig
+    - ausgewogen
+    - offensiv
