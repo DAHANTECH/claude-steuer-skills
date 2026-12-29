@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Firmenprofil laden und prüfen.
+
+Aufruf: python3 scripts/profil.py [profil/profil.yaml]
+Exit 0: gültig (Warnungen möglich). Exit 1: Fehler.
+
+Das Schema (profil/profil.schema.json) prüft Form und erlaubte Werte. Hier stehen zusätzlich die
+Regeln, die Felder miteinander verbinden. Fehler machen das Profil unbrauchbar, Warnungen soll
+Claude mit dem Nutzer klären.
+"""
+import json
+import sys
+from pathlib import Path
+
+import jsonschema
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = ROOT / 'profil' / 'profil.schema.json'
+STANDARD = ROOT / 'profil' / 'profil.yaml'
+
+KAPITALGESELLSCHAFTEN = {'gmbh', 'ug', 'gmbh_co_kg', 'at_gmbh'}
+EU = {'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT',
+      'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'}
+
+
+def lade(pfad):
+    with open(pfad, encoding='utf-8') as f:
+        return yaml.safe_load(f)
+
+
+def prüfe(profil):
+    """Gibt (fehler, warnungen) als Listen von Texten zurück."""
+    schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
+    validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
+    fehler = [f"{'/'.join(map(str, e.absolute_path)) or '(wurzel)'}: {e.message}"
+              for e in sorted(validator.iter_errors(profil), key=lambda e: list(map(str, e.absolute_path)))]
+    if fehler:
+        return fehler, []
+
+    warnungen = []
+    p, fi, st, v, sy = (profil['person'], profil['firma'], profil['steuer'], profil['verkauf'],
+                        profil['systeme'])
+
+    if p.get('zusammenveranlagung') and p['familienstand'] not in ('verheiratet', 'eingetragene_partnerschaft'):
+        fehler.append('person/zusammenveranlagung: nur bei Ehe oder eingetragener Partnerschaft möglich')
+    if fi['rechtsform'] in KAPITALGESELLSCHAFTEN and st['gewinnermittlung'] != 'bilanz':
+        fehler.append('steuer/gewinnermittlung: Kapitalgesellschaften bilanzieren (§ 238 HGB, § 140 AO)')
+    if st.get('dauerfristverlängerung') and st['ustva_turnus'] == 'keine':
+        fehler.append('steuer/dauerfristverlängerung: ohne Voranmeldungen nicht möglich')
+    if fi['rechtsform'].startswith('at_') != (fi['sitzland'] == 'AT'):
+        fehler.append('firma/rechtsform: passt nicht zum Sitzland')
+    if sy['datev_zugang'] == 'über_steuerberater' and not sy['steuerberater']:
+        fehler.append('systeme/datev_zugang: über Steuerberater angegeben, aber steuerberater: false')
+
+    if st['kleinunternehmer'] and st['ustva_turnus'] != 'keine':
+        warnungen.append('Kleinunternehmer geben in der Regel keine Voranmeldungen ab; ustva_turnus prüfen')
+    if st['kleinunternehmer'] and v.get('oss'):
+        warnungen.append('OSS zusammen mit Kleinunternehmerregelung: Lieferort und Schwellen prüfen')
+    if v.get('oss') and 'b2c' not in v['kunden']:
+        warnungen.append('OSS betrifft nur Verkäufe an Verbraucher (b2c); ohne b2c vermutlich unnötig')
+    ausland_eu = set(v['verkaufsländer']) & EU - {fi['sitzland']}
+    if 'b2c' in v['kunden'] and ausland_eu and not v.get('oss') and not st['kleinunternehmer']:
+        warnungen.append(f"Verkauf an Verbraucher in {', '.join(sorted(ausland_eu))} ohne OSS: "
+                         'EU-weite Schwelle von 10.000 EUR im Blick behalten (§ 3c Abs. 4 UStG)')
+    if 'b2b' in v['kunden'] and ausland_eu and not fi.get('ust_idnr') and not st['kleinunternehmer']:
+        warnungen.append('EU-Geschäftskunden ohne eigene USt-IdNr: für steuerfreie Lieferungen nötig')
+    if sy['buchhaltung'] == 'datev_unternehmen_online' and sy['datev_zugang'] == 'keiner':
+        fehler.append('systeme/datev_zugang: DATEV als Buchhaltung, aber kein Zugang angegeben')
+    if sy['fahrzeug'] == 'firmenwagen_betriebsvermögen' and sy['fahrtenbuch'] == 'keins':
+        warnungen.append('Firmenwagen ohne Fahrtenbuch: Privatnutzung nach 1-%-Regel')
+    if sy['fahrzeug'] == 'privatfahrzeug_betrieblich_genutzt' and sy['fahrtenbuch'] == 'keins':
+        warnungen.append('Privatfahrzeug ohne Aufzeichnung: betriebliche Fahrten lassen sich nicht belegen')
+    if profil['werkzeuge']['stufe'] == 1 and sy['buchhaltung'] == 'datev_unternehmen_online':
+        warnungen.append('DATEV-Automatik braucht Stufe 2 (Claude Code und Playwright)')
+    return fehler, warnungen
+
+
+def main(argv):
+    pfad = Path(argv[1]) if len(argv) > 1 else STANDARD
+    if not pfad.exists():
+        print(f'{pfad}: nicht gefunden. Erst das Einrichtungsgespräch führen.', file=sys.stderr)
+        return 1
+    fehler, warnungen = prüfe(lade(pfad))
+    for f in fehler:
+        print(f'FEHLER  {f}')
+    for w in warnungen:
+        print(f'WARNUNG {w}')
+    print(f'{pfad.name}: {len(fehler)} Fehler, {len(warnungen)} Warnungen', file=sys.stderr)
+    return 1 if fehler else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

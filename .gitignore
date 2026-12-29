@@ -1,0 +1,17 @@
+# Eigene Daten des Nutzers: nie committen
+profil/profil.yaml
+data/
+exports/
+belege/
+.env
+*.env
+credentials*.json
+client_secret*.json
+service-account*.json
+token*.json
+
+# Werkzeuge
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store

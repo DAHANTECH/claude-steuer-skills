@@ -1,0 +1,37 @@
+name: Datenschutz und Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  datenschutz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Muster und private Begriffe
+        env:
+          STEUER_SKILLS_LEAK_WORDS: ${{ secrets.STEUER_SKILLS_LEAK_WORDS }}
+        run: python3 scripts/leak_check.py
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Musterfirma prüfen
+        run: python scripts/profil.py profil/musterfirma.yaml

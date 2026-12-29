@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DAHANTECH/claude-steuer-skills/profil/profil.schema.json",
+  "title": "Firmenprofil",
+  "description": "Angaben, aus denen Claude die Module einstellt. Eine Datei je Firma, liegt als profil/profil.yaml beim Nutzer und wird nie committet.",
+  "type": "object",
+  "required": ["version", "person", "firma", "steuer", "verkauf", "systeme", "werkzeuge", "empfehlungen"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "person": {
+      "type": "object",
+      "description": "Inhaber oder Gesellschafter. Wichtig für Einkommensteuer, Vorauszahlungen und Gestaltung.",
+      "required": ["vorname", "nachname", "familienstand", "kinder", "kirchensteuer", "krankenversicherung", "bundesland"],
+      "additionalProperties": false,
+      "properties": {
+        "vorname": {"type": "string", "minLength": 1},
+        "nachname": {"type": "string", "minLength": 1},
+        "familienstand": {"enum": ["ledig", "verheiratet", "eingetragene_partnerschaft", "getrennt_lebend", "geschieden", "verwitwet"]},
+        "zusammenveranlagung": {"type": "boolean", "default": false},
+        "kinder": {"type": "integer", "minimum": 0},
+        "kirchensteuer": {"type": "boolean"},
+        "krankenversicherung": {"enum": ["gesetzlich_pflicht", "gesetzlich_freiwillig", "privat"]},
+        "bundesland": {"type": "string", "description": "Bundesland (DE) oder Bundesland (AT) des Wohnsitzes."},
+        "weitere_einkünfte": {
+          "type": "array",
+          "description": "Einkünfte neben der Firma, z.B. angestellt als Arzt.",
+          "items": {"enum": ["nichtselbstständig", "selbstständig_freiberuflich", "gewerblich_weitere", "vermietung", "kapital", "rente", "sonstige"]},
+          "uniqueItems": true
+        }
+      }
+    },
+    "firma": {
+      "type": "object",
+      "required": ["name", "rechtsform", "sitzland", "anschrift", "tätigkeit"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "rechtsform": {"enum": ["einzelunternehmen", "freiberufler", "gbr", "ohg", "kg", "gmbh", "ug", "gmbh_co_kg", "at_einzelunternehmen", "at_gmbh"]},
+        "sitzland": {"enum": ["DE", "AT"]},
+        "anschrift": {
+          "type": "object",
+          "required": ["straße", "plz", "ort"],
+          "additionalProperties": false,
+          "properties": {
+            "straße": {"type": "string"},
+            "plz": {"type": "string", "pattern": "^[0-9]{4,5}$"},
+            "ort": {"type": "string"}
+          }
+        },
+        "tätigkeit": {"type": "string", "description": "Was die Firma macht, ein Satz."},
+        "gründung": {"type": "string", "format": "date"},
+        "finanzamt": {"type": "string"},
+        "steuernummer": {"type": "string"},
+        "ust_idnr": {"type": "string", "pattern": "^(DE[0-9]{9}|ATU[0-9]{8})$"},
+        "eori": {"type": "string"},
+        "email_buchhaltung": {"type": "string", "format": "email"}
+      }
+    },
+    "steuer": {
+      "type": "object",
+      "required": ["gewinnermittlung", "kleinunternehmer", "versteuerung", "ustva_turnus"],
+      "additionalProperties": false,
+      "properties": {
+        "gewinnermittlung": {"enum": ["euer", "bilanz"], "description": "Einnahmen-Überschuss-Rechnung oder Bilanz."},
+        "kleinunternehmer": {"type": "boolean"},
+        "versteuerung": {"enum": ["soll", "ist"], "description": "Soll: Umsatzsteuer bei Rechnung. Ist: bei Zahlungseingang."},
+        "ustva_turnus": {"enum": ["monatlich", "vierteljährlich", "keine"]},
+        "dauerfristverlängerung": {"type": "boolean", "default": false},
+        "vorauszahlungen_est": {"type": "boolean", "default": false, "description": "Festgesetzte Einkommensteuer-Vorauszahlungen."}
+      }
+    },
+    "verkauf": {
+      "type": "object",
+      "required": ["leistungsarten", "kunden", "verkaufsländer"],
+      "additionalProperties": false,
+      "properties": {
+        "leistungsarten": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["physische_ware", "digitale_ware", "dienstleistung", "beratung_online", "heilberuf"]}
+        },
+        "kunden": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["b2c", "b2b"]}},
+        "verkaufsländer": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z]{2}$"},
+          "description": "ISO-Ländercodes der Kunden, z.B. DE, AT, FR, CH."
+        },
+        "oss": {"type": "boolean", "default": false, "description": "Teilnahme am One-Stop-Shop für EU-Verbraucher."},
+        "auslandsregistrierungen": {
+          "type": "array", "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z]{2}$"},
+          "description": "Länder, in denen die Firma selbst steuerlich registriert ist, z.B. AT."
+        },
+        "reverse_charge_eingang": {"type": "boolean", "default": false, "description": "Bezieht Leistungen von Firmen aus dem Ausland, z.B. Software-Abos."}
+      }
+    },
+    "systeme": {
+      "type": "object",
+      "required": ["shops", "zahlungen", "bank", "buchhaltung", "datev_zugang", "steuerberater", "fahrzeug", "fahrtenbuch"],
+      "additionalProperties": false,
+      "properties": {
+        "shops": {"type": "array", "uniqueItems": true, "items": {"enum": ["shopify", "woocommerce", "amazon", "etsy", "ebay", "digistore24", "copecart", "keiner", "sonstiger"]}},
+        "zahlungen": {"type": "array", "uniqueItems": true, "items": {"enum": ["stripe", "paypal", "klarna", "überweisung", "lastschrift", "sumup", "bar", "sonstige"]}},
+        "bank": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string"},
+            "kontoauszug_format": {"enum": ["csv", "camt053", "mt940", "pdf", "unbekannt"], "default": "unbekannt"}
+          }
+        },
+        "buchhaltung": {"enum": ["datev_unternehmen_online", "lexoffice", "sevdesk", "buchhaltungsbutler", "keine", "sonstige"]},
+        "datev_zugang": {"enum": ["über_steuerberater", "ohne_steuerberater", "keiner"]},
+        "steuerberater": {"type": "boolean"},
+        "fahrzeug": {"enum": ["keins", "privatfahrzeug_betrieblich_genutzt", "firmenwagen_betriebsvermögen"]},
+        "fahrtenbuch": {"enum": ["driversnote", "papier", "anderes_app", "keins"]}
+      }
+    },
+    "werkzeuge": {
+      "type": "object",
+      "required": ["stufe"],
+      "additionalProperties": false,
+      "properties": {
+        "stufe": {"enum": [1, 2, 3], "description": "1: Claude Desktop + Gmail. 2: dazu Claude Code, Playwright, GitHub, Apps Script. 3: dazu gbrain, Vault, Codex."},
+        "betriebssystem": {"enum": ["macos", "windows", "linux"]},
+        "google_drive_wurzel": {"type": "string", "description": "Name des Drive-Ordners für Belege und Steuerpakete.", "default": "Buchhaltung"},
+        "gedächtnis": {"enum": ["markdown", "obsidian", "gbrain"], "default": "markdown"},
+        "zweitprüfung": {"enum": ["keine", "codex"], "default": "keine"}
+      }
+    },
+    "empfehlungen": {
+      "type": "object",
+      "required": ["steuergestaltung", "risikoneigung"],
+      "additionalProperties": false,
+      "properties": {
+        "steuergestaltung": {"enum": ["aus", "auf_nachfrage", "proaktiv"], "description": "Ob Claude ungefragt legale Gestaltung vorschlägt."},
+        "vermögensschutz": {"enum": ["aus", "auf_nachfrage", "proaktiv"], "default": "auf_nachfrage"},
+        "risikoneigung": {"enum": ["vorsichtig", "ausgewogen", "offensiv"], "description": "Wie weit Vorschläge an strittige, aber vertretbare Auslegungen gehen."}
+      }
+    }
+  }
+}
