@@ -135,7 +135,8 @@ Schema-Defaults nicht als Nutzerzustimmung behandeln, insbesondere bei Empfehlun
   dieses Moduls nur bei `systeme.buchhaltung: datev_unternehmen_online`, eigenem Ziel und Freigabe.
 - `datev-schnittstelle`, `datev-belegdaten-nachtrag`, `datev-zuordnung`, `monatsabschluss` nur bei
   DATEV Unternehmen online. Stufe 1 bleibt der manuelle Weg.
-- `steuerpaket-de` bei Sitz DE, `elster-nachricht` für deutsche Behördenkommunikation;
+- `steuerpaket-de` bei Sitz DE und `systeme.buchhaltung: datev_unternehmen_online`,
+  `elster-nachricht` bei Sitz DE für deutsche Behördenkommunikation;
   `ustva` zusätzlich bei eingetragenem monatlichem oder vierteljährlichem Turnus.
   Das deutsche Steuerpaket benötigt derzeit einen passenden DATEV-Export. Ohne diesen die
   Formatklärung als offen melden, keine automatische Anbindung an andere Programme versprechen.

@@ -49,7 +49,7 @@ def test_musterfirma_auswahl_und_unverändert(muster):
 def test_kleinunternehmer_dienstleistung_ohne_fahrzeug(muster):
     profil = dienstleistung(muster)
     assert einrichtung.profilwerkzeug.prüfe(profil) == ([], [])
-    assert set(einrichtung.module_für(profil)) == {'belegeingang', 'steuerpaket-de', 'elster-nachricht'}
+    assert set(einrichtung.module_für(profil)) == {'belegeingang', 'elster-nachricht'}
 
 
 def test_gmbh_mit_sitz_at(muster):
@@ -229,6 +229,20 @@ def test_cli_fehlender_abschnitt(muster, tmp_path):
     ergebnis = cli(tmp_path, muster)
     assert ergebnis.returncode == 1
     assert 'Fehlende Abschnitte: module.belegeingang' in ergebnis.stdout
+
+
+@pytest.mark.parametrize('buchhaltung', ['keine', 'lexoffice', 'sevdesk', 'buchhaltungsbutler', 'sonstige'])
+def test_steuerpaket_ohne_datev_nur_formatklärung(muster, tmp_path, buchhaltung):
+    profil = dienstleistung(muster)
+    profil['systeme']['buchhaltung'] = buchhaltung
+    profil['module'].pop('steuerpaket-de')
+    assert 'steuerpaket-de' not in einrichtung.module_für(profil)
+    assert 'steuerpaket-de' not in einrichtung.fehlende_abschnitte(profil)
+    ergebnis = cli(tmp_path, profil)
+    assert ergebnis.returncode == 0, ergebnis.stdout + ergebnis.stderr
+    assert 'OFFEN: steuerpaket-de: Format offen' in ergebnis.stdout
+    assert 'Fehlende Abschnitte: keine' in ergebnis.stdout
+    assert 'module.steuerpaket-de' not in ergebnis.stdout
 
 
 @pytest.mark.parametrize('roh', ['[', 'null', '[]', '{}', 'version: 9'])

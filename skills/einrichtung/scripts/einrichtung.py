@@ -64,7 +64,8 @@ def module_für(profil):
         gewählt['belegeingang'] = 'Belegeingang ab Stufe 1; ' + (
             'von Hand.' if stufe == 1 else 'Automatik ab Stufe 2 nach gesonderter Einrichtung möglich.')
     if firma.get('sitzland') == 'DE':
-        gewählt['steuerpaket-de'] = 'Sitz in Deutschland; Exportvoraussetzungen separat prüfen.'
+        if systeme.get('buchhaltung') == 'datev_unternehmen_online':
+            gewählt['steuerpaket-de'] = 'Sitz in Deutschland und DATEV Unternehmen online; Exportvoraussetzungen separat prüfen.'
         gewählt['elster-nachricht'] = 'Sitz in Deutschland; für Nachrichten bei konkretem Anlass.'
         if steuer.get('ustva_turnus') in ('monatlich', 'vierteljährlich'):
             gewählt['ustva'] = 'Deutscher Sitz und eingetragener Voranmeldeturnus.'
@@ -134,6 +135,9 @@ def main(argv=None):
     if fehler:
         print('Module und nächste Schritte: zuerst Profilfehler beheben.')
         return 1
+    if profil['firma']['sitzland'] == 'DE' and profil['systeme']['buchhaltung'] != 'datev_unternehmen_online':
+        print('OFFEN: steuerpaket-de: Format offen; ohne DATEV Unternehmen online nicht eingeschaltet. '
+              'Exportformat zuerst klären.')
     print('Eingeschaltete Module (Auswahl, keine Ausführungsfreigabe):')
     for name, grund in module_für(profil).items():
         beschreibung, schritt = MODULE[name]
