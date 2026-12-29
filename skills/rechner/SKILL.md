@@ -30,7 +30,8 @@ Erst Eingaben und Zeitraum klären, dann Szenarien vergleichen. Die Rechnung ist
    ```bash
    python "${CLAUDE_SKILL_DIR}/scripts/vorbelegung.py"
    ```
-   Ein anderes Profil wird mit `--profil PFAD` gelesen. Fehlende Angaben bleiben weg.
+   Ein anderes Profil wird mit `--profil PFAD` gelesen. Fehlende Angaben bleiben weg. Eine ältere
+   Vorbelegung wird als `vorbelegung.json.bak` gesichert und ersetzt.
    Widersprüchliche Übergaben stoppen den Lauf. Eine abweichende bestehende Vorbelegung wird nicht überschrieben.
 4. App starten:
    ```bash

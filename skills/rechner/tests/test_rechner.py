@@ -51,6 +51,11 @@ def test_skript_schreibt_nur_nutzerdaten(tmp_path, monkeypatch):
     assert m.main(['--profil', str(profil)]) == 0
     assert m.main(['--profil', str(tmp_path / 'fehlt.yaml')]) == 1
     assert json.loads(ziel.read_text())['kinder'] == 0
+    # Geändertes Profil: neue Vorbelegung, alte Fassung als Sicherung.
+    profil.write_text('firma:\n  sitzland: DE\nperson:\n  kinder: 2\n  kirchensteuer: false\n')
+    assert m.main(['--profil', str(profil)]) == 0
+    assert json.loads(ziel.read_text())['kinder'] == 2
+    assert json.loads((ziel.parent / 'vorbelegung.json.bak').read_text())['kinder'] == 0
 
 
 def test_server_liefert_app_und_vorbelegung_ohne_browser(tmp_path):

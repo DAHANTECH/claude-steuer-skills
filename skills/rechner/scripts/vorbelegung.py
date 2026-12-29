@@ -88,7 +88,8 @@ def main(argv=None):
         ziel.parent.mkdir(parents=True, exist_ok=True)
         inhalt = json.dumps(daten, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
         if ziel.exists() and ziel.read_text(encoding='utf-8') != inhalt:
-            raise ValueError('Vorbelegung existiert bereits mit anderen Angaben. Bestehende Datei zuerst prüfen und sichern.')
+            # Die Datei entsteht nur aus Profil und Übergaben; die alte Fassung bleibt als Sicherung erhalten.
+            ziel.with_name('vorbelegung.json.bak').write_text(ziel.read_text(encoding='utf-8'), encoding='utf-8')
         ziel.write_text(inhalt, encoding='utf-8')
         print(f'Vorbelegung: {ziel} ({len(daten)} belegte Felder)')
         return 0
