@@ -7,7 +7,13 @@ Exit 0: gültig (Warnungen möglich). Exit 1: Fehler.
 Das Schema (profil/profil.schema.json) prüft Form und erlaubte Werte. Hier stehen zusätzlich die
 Regeln, die Felder miteinander verbinden. Fehler machen das Profil unbrauchbar, Warnungen soll
 Claude mit dem Nutzer klären.
+
+Module (siehe docs/MODULE.md) erweitern das Profil ohne gemeinsame Dateien:
+  skills/<modul>/profil.schema.json  Schema des Abschnitts module.<modul>
+  skills/<modul>/beispiel.yaml       Abschnitt module.<modul> der Musterfirma
+  skills/<modul>/profil_regeln.py    optional: regeln(profil) -> (fehler, warnungen)
 """
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -18,6 +24,8 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / 'profil' / 'profil.schema.json'
 STANDARD = ROOT / 'profil' / 'profil.yaml'
+MUSTERFIRMA = ROOT / 'profil' / 'musterfirma.yaml'
+SKILLS = ROOT / 'skills'
 
 KAPITALGESELLSCHAFTEN = {'gmbh', 'ug', 'gmbh_co_kg', 'at_gmbh'}
 EU = {'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT',
@@ -29,9 +37,46 @@ def lade(pfad):
         return yaml.safe_load(f)
 
 
-def prüfe(profil):
-    """Gibt (fehler, warnungen) als Listen von Texten zurück."""
+def module(skills=SKILLS):
+    """Ordnernamen aller Module, die einen Profilabschnitt haben."""
+    return sorted(p.parent.name for p in Path(skills).glob('*/profil.schema.json'))
+
+
+def schema_gesamt(skills=SKILLS):
     schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
+    schema['properties']['module'].update({
+        'additionalProperties': False,
+        'properties': {m: json.loads((Path(skills) / m / 'profil.schema.json').read_text(encoding='utf-8'))
+                       for m in module(skills)},
+    })
+    return schema
+
+
+def lade_musterfirma(skills=SKILLS):
+    """Musterfirma samt den Beispielabschnitten aller Module."""
+    profil = lade(MUSTERFIRMA)
+    for m in module(skills):
+        beispiel = Path(skills) / m / 'beispiel.yaml'
+        if beispiel.exists():
+            profil.setdefault('module', {})[m] = lade(beispiel)
+    return profil
+
+
+def modulregeln(profil, skills=SKILLS):
+    fehler, warnungen = [], []
+    for datei in sorted(Path(skills).glob('*/profil_regeln.py')):
+        spec = importlib.util.spec_from_file_location(f'profil_regeln_{datei.parent.name}', datei)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        f, w = mod.regeln(profil)
+        fehler += [f'module/{datei.parent.name}: {x}' for x in f]
+        warnungen += [f'{datei.parent.name}: {x}' for x in w]
+    return fehler, warnungen
+
+
+def prüfe(profil, skills=SKILLS):
+    """Gibt (fehler, warnungen) als Listen von Texten zurück."""
+    schema = schema_gesamt(skills)
     validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
     fehler = [f"{'/'.join(map(str, e.absolute_path)) or '(wurzel)'}: {e.message}"
               for e in sorted(validator.iter_errors(profil), key=lambda e: list(map(str, e.absolute_path)))]
@@ -73,15 +118,20 @@ def prüfe(profil):
         warnungen.append('Privatfahrzeug ohne Aufzeichnung: betriebliche Fahrten lassen sich nicht belegen')
     if profil['werkzeuge']['stufe'] == 1 and sy['buchhaltung'] == 'datev_unternehmen_online':
         warnungen.append('DATEV-Automatik braucht Stufe 2 (Claude Code und Playwright)')
-    return fehler, warnungen
+    mf, mw = modulregeln(profil, skills)
+    return fehler + mf, warnungen + mw
 
 
 def main(argv):
-    pfad = Path(argv[1]) if len(argv) > 1 else STANDARD
-    if not pfad.exists():
-        print(f'{pfad}: nicht gefunden. Erst das Einrichtungsgespräch führen.', file=sys.stderr)
-        return 1
-    fehler, warnungen = prüfe(lade(pfad))
+    if len(argv) > 1 and argv[1] == '--musterfirma':
+        profil, pfad = lade_musterfirma(), MUSTERFIRMA
+    else:
+        pfad = Path(argv[1]) if len(argv) > 1 else STANDARD
+        if not pfad.exists():
+            print(f'{pfad}: nicht gefunden. Erst das Einrichtungsgespräch führen.', file=sys.stderr)
+            return 1
+        profil = lade(pfad)
+    fehler, warnungen = prüfe(profil)
     for f in fehler:
         print(f'FEHLER  {f}')
     for w in warnungen:
