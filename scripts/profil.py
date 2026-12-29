@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Firmenprofil laden und prüfen.
 
-Aufruf: python3 scripts/profil.py [profil/profil.yaml]
+Aufruf: python3 scripts/profil.py [PROFIL.yaml | --musterfirma]
 Exit 0: gültig (Warnungen möglich). Exit 1: Fehler.
 
 Das Schema (profil/profil.schema.json) prüft Form und erlaubte Werte. Hier stehen zusätzlich die
@@ -24,7 +24,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / 'profil' / 'profil.schema.json'
-STANDARD = ROOT / 'profil' / 'profil.yaml'
+# Nutzerdaten liegen außerhalb des Pakets, damit Updates und Plugin-Installationen sie nie berühren.
+ARBEITSORDNER = Path('~/Steuer-Skills')
+STANDARD = ARBEITSORDNER / 'profil.yaml'
 MUSTERFIRMA = ROOT / 'profil' / 'musterfirma.yaml'
 SKILLS = ROOT / 'skills'
 
@@ -34,13 +36,13 @@ EU = {'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'H
 
 
 def profil_pfad():
-    """Profil des Nutzers: STEUER_SKILLS_PROFIL, sonst profil/profil.yaml im Repo."""
+    """Profil des Nutzers: STEUER_SKILLS_PROFIL, sonst ~/Steuer-Skills/profil.yaml."""
     return Path(os.environ.get('STEUER_SKILLS_PROFIL') or STANDARD).expanduser()
 
 
 def daten_pfad(*teile):
-    """Arbeitsordner für Belege, Exporte und Zustände: STEUER_SKILLS_DATEN, sonst data/ im Repo."""
-    return Path(os.environ.get('STEUER_SKILLS_DATEN') or ROOT / 'data').expanduser().joinpath(*teile)
+    """Arbeitsordner für Belege, Exporte und Zustände: STEUER_SKILLS_DATEN, sonst ~/Steuer-Skills/daten."""
+    return Path(os.environ.get('STEUER_SKILLS_DATEN') or ARBEITSORDNER / 'daten').expanduser().joinpath(*teile)
 
 
 def lade(pfad):

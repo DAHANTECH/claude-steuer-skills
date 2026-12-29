@@ -3,12 +3,12 @@
 ## Wenn ein Nutzer das Paket einrichten will
 
 Sagt der Nutzer „richte mir das ein“ oder Ähnliches: Lies `docs/PLAN.md` und `profil/profil.schema.json`.
-Gibt es `profil/profil.yaml` noch nicht, führe das Einrichtungsgespräch: frag die Felder des Schemas
+Gibt es das Profil noch nicht (Standard `~/Steuer-Skills/profil.yaml`, sonst `STEUER_SKILLS_PROFIL`), führe das Einrichtungsgespräch: frag die Felder des Schemas
 in Blöcken ab (Person, Firma, Steuer, Verkauf, Systeme, Werkzeuge, Empfehlungen), erkläre jede Frage
-in einem Satz Alltagssprache und schreibe die Antworten nach `profil/profil.yaml`. Danach prüfen:
+in einem Satz Alltagssprache und schreibe die Antworten in dieses Profil. Danach prüfen:
 
 ```bash
-.venv/bin/python scripts/profil.py profil/profil.yaml
+.venv/bin/python scripts/profil.py
 ```
 
 Fehler beheben, Warnungen mit dem Nutzer klären.
