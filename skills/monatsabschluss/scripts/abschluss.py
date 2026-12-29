@@ -7,7 +7,7 @@ import importlib.util
 import json
 import re
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,7 +26,7 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
     start = date.fromisoformat(monat + '-01')
     ende = date(start.year, start.month, calendar.monthrange(start.year, start.month)[1])
     bank, bankfehler, _ = abgleich.validiere(umsätze, 'bank')
-    _, belegfehler, nicht_abgleichbar = abgleich.validiere(belege, 'beleg')
+    _, belegfehler, _ = abgleich.validiere(belege, 'beleg')
     if bankfehler or belegfehler:
         raise ValueError('Ungültige Exportzeilen; zuerst Abgleichsfehler beheben')
     bewegungen = [u for u in bank if start <= abgleich.datum(u['datum']) <= ende]
@@ -57,6 +57,9 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
     ids = {u['id'] for u in bewegungen}
     index = {z['umsatz_id']: z for liste in zuordnung.values() for z in liste if z['umsatz_id'] in ids}
     belegindex = {b['id']: b for b in belege}
+    nicht_abgleichbar = [z for z in zuordnung['fehler'] if z['status'] == 'NICHT_ABGLEICHBAR'
+                        and (start <= abgleich.datum(belegindex[z['beleg_id']]['datum']) <= ende
+                             or belegindex[z['beleg_id']]['umsatz_id'] in ids)]
     gruppen = {'erledigt': [], 'offen_in_datev': [], 'lücken': [], 'sonderfälle': [],
                'nicht_abgleichbar': nicht_abgleichbar}
     for u in bewegungen:
@@ -74,7 +77,8 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
         gruppen[ziel].append(z)
     if gruppen['offen_in_datev'] or gruppen['lücken'] or nicht_abgleichbar:
         sperren.append('Offene Fälle verhindern den Abschluss')
-    return dict(monat=monat, status='GESPERRT' if sperren else 'BEREIT_ZUR_ÜBERGABE',
+    return dict(monat=monat, erstellt=datetime.now(timezone.utc).isoformat(),
+                nachweis={'stand': nachweis['stand']}, status='GESPERRT' if sperren else 'BEREIT_ZUR_ÜBERGABE',
                 sperren=sperren, zähler={k: len(v) for k, v in gruppen.items()}, **gruppen)
 
 
@@ -87,6 +91,13 @@ def main(argv=None):
     parser.add_argument('--nachweis', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if not re.fullmatch(r'\d{4}-\d{2}', args.monat):
+            raise ValueError('Monat muss JJJJ-MM sein')
+        date.fromisoformat(args.monat + '-01')
+        ausgabe = daten_pfad('datev', f'abschluss_{args.monat}.json')
+        if ausgabe.resolve() in {p.resolve() for p in (args.profil, args.umsätze, args.belege, args.nachweis)}:
+            raise ValueError('Ausgabe würde Eingabe überschreiben')
+        abgleich.veralten(ausgabe)
         profil = lade(args.profil)
         fehler, _ = prüfe(profil)
         if fehler:
@@ -94,9 +105,6 @@ def main(argv=None):
         ergebnis = abschließen(args.monat, abgleich.csv_lesen(args.umsätze, abgleich.BANK),
                                abgleich.csv_lesen(args.belege, abgleich.BELEG), profil,
                                json.loads(args.nachweis.read_text(encoding='utf-8')))
-        ausgabe = daten_pfad('datev', f'abschluss_{args.monat}.json')
-        if ausgabe.resolve() in {p.resolve() for p in (args.profil, args.umsätze, args.belege, args.nachweis)}:
-            raise ValueError('Ausgabe würde Eingabe überschreiben')
         ausgabe.parent.mkdir(parents=True, exist_ok=True)
         ausgabe.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print(json.dumps({'status': ergebnis['status'], 'zähler': ergebnis['zähler']}, ensure_ascii=False))

@@ -9,11 +9,13 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["art", "partner", "verwendungszweck", "währung", "richtung", "nachweis"],
+        "required": ["art", "partner", "währung", "richtung", "nachweis"],
+        "oneOf": [{"required": ["verwendungszweck"]}, {"required": ["verwendungszweck_muster"]}],
         "properties": {
           "art": {"enum": ["bankgebühr", "zahlungsdienst-auszahlung", "steuerzahlung"]},
           "partner": {"type": "string", "pattern": "\\S"},
           "verwendungszweck": {"type": "string", "pattern": "\\S"},
+          "verwendungszweck_muster": {"type": "string", "format": "regex", "pattern": "^\\^.*\\$$"},
           "währung": {"type": "string", "pattern": "^[A-Z]{3}$"},
           "richtung": {"enum": ["eingang", "ausgang"]},
           "nachweis": {"type": "string", "pattern": "\\S"}

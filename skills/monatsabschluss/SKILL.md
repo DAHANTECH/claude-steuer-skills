@@ -75,13 +75,18 @@ python scripts/abschluss.py JJJJ-MM --profil "$STEUER_SKILLS_PROFIL" \
 Das Skript schreibt `daten_pfad('datev', 'abschluss_JJJJ-MM.json')`. Jahr und Monat
 werden gemeinsam gefiltert; die Belegsuche bleibt monatsübergreifend. Ein am Monatsrand
 passender Beleg darf im Nachbarmonat liegen. Vorhandene Verknüpfungen im gesamten
-mitgelieferten Bankbestand verhindern Doppelverwendung.
+mitgelieferten Bankbestand verhindern Doppelverwendung. Nicht abgleichbare Belege
+sperren nur, wenn ihr Datum im Monat liegt oder ihre `umsatz_id` auf eine Bewegung
+des Monats zeigt. Andere Monate sperren nicht allein durch solche Belege.
+Korrekt verknüpfte Bons ohne Rechnungsnummer werden regulär nach ihren Statusfeldern
+gewertet. Sämtliche gelieferten Belege zählen weiterhin für `beleg_anzahl`.
 
 | Berichtsliste | Bedeutung und nächster Schritt |
 |---|---|
 | `erledigt` | Exakt passender Beleg, gegenseitige Verknüpfung bestätigt, bezahlt, verbucht, Inhalt und Umsatz geprüft |
 | `offen_in_datev` | Belegkandidat oder Konflikt vorhanden; Daten/Zuordnung/Verbuchung prüfen |
 | `lücken` | Kein belegbarer Treffer im Export; Original beschaffen und erneut prüfen |
+| `nicht_abgleichbar` | Manuelle Belegfälle mit Datum im Monat oder Umsatzverweis auf eine Monatsbewegung |
 | `sonderfälle` | Dokumentierte Profilregel ohne Rechnungszuordnung und Umsatz bereits geprüft |
 
 6. Jede Lücke und jeden offenen Fall klären, nach Änderung neue Exporte und neuen
@@ -90,8 +95,13 @@ mitgelieferten Bankbestand verhindern Doppelverwendung.
    Sonderfälle gelten nur nach den expliziten Profilregeln aus `datev-zuordnung`.
 7. `BEREIT_ZUR_ÜBERGABE` entsteht nur ohne Sperren. Exit 0: Bericht bereit;
    Exit 2: Bericht erstellt, Abschluss gesperrt; Exit 1: Eingaben fehlen/ungültig,
-   keine neue Ausgabe. Ein alter Bericht gilt nach Exit 1 nicht weiter als aktuell.
-   Wiederholungen ersetzen den Monatsbericht und bewirken keinerlei externe Buchung.
+   keine neue Ausgabe. Vor dem Lauf wird der bisherige Bericht in
+   `abschluss_JJJJ-MM.veraltet.json` umbenannt. Vorhandene Sicherungen werden nicht
+   überschrieben; weitere erhalten `.1.veraltet.json`, `.2.veraltet.json` usw.
+   Dadurch bleibt bei Exit 1 kein alter Bericht unter dem aktuellen Namen zurück.
+   Eingaben dürfen nicht auf dem Berichtspfad liegen. Jeder neue Bericht enthält
+   `erstellt` als ISO-Zeitstempel in UTC und `nachweis.stand` als geprüftes Scandatum,
+   auch bei Exit 2. Wiederholungen bewirken keinerlei externe Buchung.
 8. Bei DE-Profil an `steuerpaket-de` übergeben: Monat, geprüfte Eingaben, Bericht,
    Originalnachweise, dokumentierte Sonderfälle und Summenkontrolle. Ist das Modul
    noch nicht installiert, Übergabe als offen melden, keine Ersatzberechnung erfinden.

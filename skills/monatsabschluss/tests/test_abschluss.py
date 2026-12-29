@@ -33,7 +33,9 @@ def test_fertiger_monat_wiederholbar(daten):
     result = lauf(daten)
     assert result['status'] == 'BEREIT_ZUR_ÜBERGABE'
     assert result['zähler']['erledigt'] == 1
-    assert lauf(daten) == result
+    erneut = lauf(daten)
+    assert erneut.pop('erstellt') >= result.pop('erstellt')
+    assert erneut == result
 
 
 @pytest.mark.parametrize('feld,wert', [('bank_anzahl', 2), ('beleg_anzahl', 0), ('alle_konten', False),
@@ -118,8 +120,57 @@ def test_cli_bericht_und_wiederholung(daten, tmp_path, monkeypatch):
     vorher = bericht.read_bytes()
     assert json.loads(vorher)['zähler']['erledigt'] == 1
     assert m.main(args) == 0
-    assert vorher == bericht.read_bytes()
+    aktuell = json.loads(bericht.read_bytes())
+    assert aktuell['nachweis']['stand'] == nachweis['stand']
+    from datetime import datetime
+    assert datetime.fromisoformat(aktuell['erstellt']).tzinfo is not None
+    assert aktuell['erstellt'] >= json.loads(vorher)['erstellt']
     nachweis['alle_konten'] = False
     (tmp_path / 'nachweis.json').write_text(json.dumps(nachweis), encoding='utf-8')
     assert m.main(args) == 2
-    assert json.loads(bericht.read_bytes())['status'] == 'GESPERRT'
+    gesperrt = json.loads(bericht.read_bytes())
+    assert gesperrt['status'] == 'GESPERRT'
+    assert gesperrt['nachweis']['stand'] == nachweis['stand']
+    assert datetime.fromisoformat(gesperrt['erstellt']).tzinfo is not None
+    letzter_bericht = bericht.read_bytes()
+    (tmp_path / 'nachweis.json').write_text('{ungültig', encoding='utf-8')
+    assert m.main(args) == 1
+    assert not bericht.exists()
+    assert bericht.with_suffix('.2.veraltet.json').read_bytes() == letzter_bericht
+
+
+@pytest.mark.parametrize('datum,verweis,gesperrt', [
+    ('2026-03-10', '', False), ('2026-05-10', '', False),
+    ('2026-04-10', '', True), ('2026-03-10', 'u1', True),
+])
+@pytest.mark.parametrize('änderung', [dict(rechnungsnummer=''), dict(betrag='-42.17')])
+def test_nicht_abgleichbarer_beleg_nur_mit_monatsbezug(daten, datum, verweis, gesperrt, änderung):
+    _, belege, nachweis = daten
+    belege.append(dict(belege[0], id='zusatz', datum=datum, umsatz_id=verweis, **änderung))
+    nachweis['beleg_anzahl'] = 2
+    result = lauf(daten)
+    assert result['zähler']['nicht_abgleichbar'] == int(gesperrt)
+    assert (result['status'] == 'GESPERRT') == gesperrt
+
+
+def test_verknüpfter_bon_wird_regulär_gewertet(daten):
+    daten[1][0]['rechnungsnummer'] = ''
+    result = lauf(daten)
+    assert result['status'] == 'BEREIT_ZUR_ÜBERGABE'
+    assert result['zähler']['erledigt'] == 1
+    assert result['zähler']['nicht_abgleichbar'] == 0
+
+
+def test_bericht_bei_exit_eins_sichern(tmp_path, monkeypatch):
+    ordner = tmp_path / 'datev'
+    ordner.mkdir()
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    bericht = ordner / 'abschluss_2026-04.json'
+    alt = bericht.with_suffix('.veraltet.json')
+    alt.write_text('Früherer Bericht', encoding='utf-8')
+    bericht.write_text('Letzter Bericht', encoding='utf-8')
+    assert m.main(['2026-04', '--profil', str(tmp_path / 'fehlt'), '--umsätze', 'fehlt',
+                   '--belege', 'fehlt', '--nachweis', 'fehlt']) == 1
+    assert not bericht.exists()
+    assert alt.read_text() == 'Früherer Bericht'
+    assert (ordner / 'abschluss_2026-04.1.veraltet.json').read_text() == 'Letzter Bericht'

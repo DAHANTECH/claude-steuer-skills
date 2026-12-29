@@ -124,6 +124,14 @@ Der Helfer verwendet XML-Escaping statt CDATA, um Text sicher einzubetten. Er be
 keine Kompatibilität mit einer bestimmten aktuellen Client-Version. Alle fallbezogenen
 IDs aus geprüften Eingaben maschinell übernehmen, niemals manuell vervollständigen.
 
+## Übergabe der Exporte
+
+Exportdatum und Zeitraum dokumentieren und aktuelle Verknüpfungen vollständig
+übernehmen, auch bei Bons ohne Rechnungsnummer. Für `monatsabschluss` einen neuen
+Vollständigkeitsnachweis erstellen: Der Bericht hält dessen `nachweis.stand` und
+seinen eigenen UTC-Zeitstempel `erstellt` fest. Dateien mit `.veraltet.csv` oder
+`.veraltet.json` gehören zu früheren Läufen und sind keine aktuelle Arbeitsgrundlage.
+
 ## Grenzen
 
 Keine Anmeldedaten beschaffen, keine Zugriffskontrollen umgehen, keine Daten fremder

@@ -29,7 +29,8 @@ Zuordnungen: Ein falscher Treffer beeinflusst spätere Vorschläge.
 3. CSV-Exporte in das folgende verlustfreie Austauschformat überführen. Die nativen
    DATEV-Spalten unterscheiden sich nach Exportart. Spalten anhand der tatsächlichen
    Überschriften zuordnen, nichts aus Dateinamen oder Zeilenpositionen erfinden.
-   Fehlt eine Pflichtspalte oder Eingabedatei: ABBRUCH, keine Ausgabedateien.
+   Fehlt eine Pflichtspalte oder Eingabedatei: ABBRUCH, keine neuen Ausgabelisten.
+   Vorhandene Listen werden zuvor als veraltet gesichert.
 4. CSV: UTF-8, optional BOM, Semikolon, ISO-Datum `JJJJ-MM-TT`, Dezimalpunkt oder
    Dezimalkomma ohne Tausendertrenner. Betrag niemals runden. IDs als Text erhalten;
    über mehrere Konten eindeutig halten. Bei unbekanntem Status erst nachlesen.
@@ -51,9 +52,24 @@ Stornos und negative Belege separat klären; sie passen nicht in dieses 1:1-Form
 Optional `module.datev-zuordnung.sonderfälle` einrichten. Schema:
 `profil.schema.json`; das Beispiel `beispiel.yaml` aktiviert absichtlich keine Regel.
 Jede Regel enthält `art` (`bankgebühr`, `zahlungsdienst-auszahlung`, `steuerzahlung`),
-`partner`, vollständigen `verwendungszweck`, `währung`, `richtung` und `nachweis`.
-Partner und Verwendungszweck müssen vollständig übereinstimmen, abgesehen von
-Großschreibung und Leerraum. Keine Schlagwortregel „Steuer“ und keine pauschale
+`partner`, `währung`, `richtung` und `nachweis`. Dazu genau eines der Felder:
+
+- `verwendungszweck`: vollständiger Text, verglichen ohne Unterschiede in
+  Großschreibung und Leerraum.
+- `verwendungszweck_muster`: optional statt des festen Textes ein gültiger regulärer
+  Ausdruck mit `^` am Anfang und `$` am Ende. Er wird zusätzlich mit `re.fullmatch`
+  gegen den gesamten Verwendungszweck geprüft, einschließlich Großschreibung und
+  innerem Leerraum. Äußeren Leerraum entfernt bereits der CSV-Import.
+
+Erfundene Beispiele für eng begrenzte wechselnde Bestandteile:
+`'^USt [0-9]{2}/[0-9]{4}$'` für einen Zeitraum oder
+`'^Auszahlung ID-[A-Z0-9]+$'` für eine Auszahlungskennung.
+Partner (normalisiert), Währung und Richtung müssen auch bei Mustern exakt passen.
+**Warnung:** Ein zu breites Muster kann sachfremde Zahlungen als Sonderfall einstufen.
+Nur selbst geprüfte, eng begrenzte Muster verwenden; keine pauschalen `.*`-Regeln
+oder verschachtelten Wiederholungen (können die Prüfung stark verzögern).
+Mit passenden und bewusst unpassenden Zwecken testen. Mehrere passende Regeln
+bleiben ein offener Konflikt. Keine Schlagwortregel „Steuer“ und keine pauschale
 Regel für sämtliche Umsätze eines Zahlungsdienstes.
 
 `nachweis` bezeichnet die fachlich geprüfte Grundlage, etwa Auszug und Abrechnung
@@ -75,7 +91,13 @@ python scripts/abgleich.py --profil "$STEUER_SKILLS_PROFIL" \
   --belege "$STEUER_SKILLS_DATEN/belegexport.csv"
 ```
 
-Alle vier Regeln müssen gleichzeitig stimmen:
+Für neue Vorschläge müssen alle vier Regeln gleichzeitig stimmen. Belege ohne
+Rechnungsnummer bleiben dafür ausgeschlossen. Bei bestehenden Verknüpfungen
+werden Betrag, Währung, Richtung, gegenseitige IDs und Mehrfachverwendung geprüft;
+ein korrekt verknüpfter Kassenbon bleibt ohne Nummer zulässig und erscheint nicht
+als Fehler. Nicht verknüpfbare Bons und negative Belege bleiben manuelle Prüffälle.
+
+Regeln für neue Vorschläge:
 
 1. Exakter Bruttobetrag als Absolutwert, gleiche Währung und passende Zahlungsrichtung.
 2. Rechnungsdatum und Buchungsdatum höchstens ±3 Tage auseinander.
@@ -93,8 +115,12 @@ Ausgabe unter `daten_pfad('datev', ...)`:
 - `fehler.csv`: ungültige Zeilen, doppelte IDs, falsche vorhandene Zuordnungen oder kein belegbarer Treffer.
 
 Alle Listen haben `umsatz_id;beleg_id;status;grund`. Fortschritt `X/Y` erscheint auf
-stderr, Zähler auf stdout. Leere Listen enthalten den Kopf. Wiederholungen ersetzen
-nur diese abgeleiteten Berichte, hängen nichts an und bewirken keine DATEV-Änderung.
+stderr, Zähler auf stdout. Leere Listen enthalten den Kopf. Vor jedem CLI-Lauf werden
+vorhandene Listen in `*.veraltet.csv` umbenannt, auch wenn danach Eingaben fehlen
+oder ungültig sind. Bereits vorhandene Sicherungen bleiben erhalten; weitere heißen
+`*.1.veraltet.csv`, `*.2.veraltet.csv` usw. Nur die drei Namen ohne `veraltet` gehören
+zum aktuellen Lauf. Eingaben dürfen nicht auf diesen Ausgabepfaden liegen.
+Wiederholungen hängen nichts an und bewirken keine DATEV-Änderung.
 Fehlerhafte Einzelzeilen werden gemeldet; ein fehlerhafter Belegbestand sperrt sichere
 Zuordnungsvorschläge. Exit 0 bedeutet Auswertung erstellt, nicht Monat abgeschlossen.
 

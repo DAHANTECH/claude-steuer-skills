@@ -51,6 +51,11 @@ def test_nicht_abgleichbare_belege_sperren_nur_ihre_fälle(daten):
     assert result['zähler']['nicht_abgleichbar'] == 2
     assert result['status'] == 'GESPERRT'
     assert not any('Vollständigkeitszahl' in grund for grund in result['sperren'])
+    for fremdmonat in ('2026-03-10', '2026-05-10'):
+        fremde_belege = [b] + [dict(z, datum=fremdmonat) for z in belege[1:]]
+        fremd = abschluss.abschließen('2026-04', [u], fremde_belege, {}, nachweis, date(2026, 5, 5))
+        assert fremd['status'] == 'BEREIT_ZUR_ÜBERGABE'
+        assert fremd['zähler']['nicht_abgleichbar'] == 0
     for änderung in (dict(id='b1'), dict(datum='ungültig'), dict(betrag='ungültig'), dict(währung='')):
         kaputt = [b, dict(belege[1], **änderung)]
         assert not m.abgleichen([u], kaputt, {})['sichere_buchungen']
@@ -115,13 +120,15 @@ def test_bestehende_zuordnung_und_wiederholung(daten):
     assert not m.abgleichen([u], [b], {})['sichere_buchungen']
 
 
-def test_bestehende_zuordnung_ohne_vorschlagsregeln(daten):
+def test_bestehende_zuordnung_ohne_vorschlagsregeln(daten, tmp_path):
     u, b = daten
     u.update(beleg_id='b1', geprüft='ja', verwendungszweck='Lastschrift', partner='Wolkenwerk GmbH')
-    b.update(umsatz_id='u1', datum='2026-03-20', bezahlt='ja', verbucht='ja')
+    b.update(umsatz_id='u1', datum='2026-03-20', bezahlt='ja', verbucht='ja', rechnungsnummer='')
     ergebnis = m.abgleichen([u], [b], {})
     assert ergebnis['sichere_buchungen'][0]['status'] == 'BEREITS_ZUGEORDNET'
     assert not ergebnis['unsichere_faelle'] and not ergebnis['fehler']
+    m.schreiben(ergebnis, tmp_path)
+    assert m.csv_lesen(tmp_path / 'fehler.csv', m.AUSGABE) == []
     for änderung in (dict(betrag='43.17'), dict(währung='USD'), dict(richtung='eingang'),
                      dict(umsatz_id=''), dict(umsatz_id='u2')):
         assert not m.abgleichen([u], [dict(b, **änderung)], {})['sichere_buchungen']
@@ -183,6 +190,7 @@ def test_cli_drei_listen_und_wiederholung(daten, tmp_path, monkeypatch, capsys):
     assert all(len(list(csv.DictReader(p.open(), delimiter=';'))) == 1 for p in ausgaben)
     assert m.main(args) == 0
     assert vorher == [p.read_bytes() for p in ausgaben]
+    assert vorher == [p.with_suffix('.veraltet.csv').read_bytes() for p in ausgaben]
     assert 'Fortschritt 3/3' in capsys.readouterr().err
 
 
@@ -233,3 +241,89 @@ def test_einseitige_verknüpfung_nicht_nochmal_zuordnen(daten, seite):
     ergebnis = m.abgleichen([u], [b], {})
     assert ergebnis['unsichere_faelle']
     assert not ergebnis['sichere_buchungen']
+
+
+@pytest.mark.parametrize('art,muster,zwecke,richtung', [
+    ('steuerzahlung', r'^USt [0-9]{2}/[0-9]{4}$', ['USt 04/2026', 'USt 05/2026'], 'ausgang'),
+    ('zahlungsdienst-auszahlung', r'^Auszahlung ID-[A-Z0-9]+$',
+     ['Auszahlung ID-ABC12', 'Auszahlung ID-XYZ34'], 'eingang'),
+])
+def test_sonderfall_mit_wechselndem_verwendungszweck(daten, art, muster, zwecke, richtung):
+    from scripts.profil import lade_musterfirma, prüfe
+    u, _ = daten
+    regel = dict(art=art, partner=u['partner'], verwendungszweck_muster=muster,
+                 währung='EUR', richtung=richtung, nachweis='Erfundener Nachweis geprüft')
+    profil = lade_musterfirma()
+    profil['module']['datev-zuordnung']['sonderfälle'] = [regel]
+    assert prüfe(profil) == ([], [])
+    u['betrag'] = '42.17' if richtung == 'eingang' else '-42.17'
+    for zweck in zwecke:
+        u['verwendungszweck'] = zweck
+        assert m.abgleichen([u], [], profil)['sichere_buchungen'][0]['status'] == 'SONDERFALL'
+    for zweck in ['Zusatz ' + zwecke[0], zwecke[0] + ' Zusatz', 'Unbekannt']:
+        assert not m.abgleichen([dict(u, verwendungszweck=zweck)], [], profil)['sichere_buchungen']
+    for änderung in [dict(partner='Fremdwerk'), dict(währung='USD'),
+                     dict(betrag='-42.17' if richtung == 'eingang' else '42.17')]:
+        assert not m.abgleichen([dict(u, verwendungszweck=zwecke[0], **änderung)], [], profil)['sichere_buchungen']
+
+
+@pytest.mark.parametrize('muster', ['USt', '^USt', 'USt$', '^[$'])
+def test_ungültiges_sonderfallmuster_wird_abgelehnt(daten, muster):
+    from scripts.profil import lade_musterfirma, prüfe
+    u, _ = daten
+    regel = dict(art='steuerzahlung', partner=u['partner'], verwendungszweck_muster=muster,
+                 währung='EUR', richtung='ausgang', nachweis='Erfundener Nachweis')
+    profil = lade_musterfirma()
+    profil['module']['datev-zuordnung']['sonderfälle'] = [regel]
+    assert prüfe(profil)[0]
+    with pytest.raises(ValueError):
+        m.abgleichen([u], [], profil)
+
+
+def test_alte_listen_auch_bei_abbruch_sichern(tmp_path, monkeypatch):
+    ordner = tmp_path / 'daten/datev'
+    ordner.mkdir(parents=True)
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
+    namen = ('sichere_buchungen', 'unsichere_faelle', 'fehler')
+    for name in namen:
+        (ordner / (name + '.csv')).write_text('Lauf April', encoding='utf-8')
+        (ordner / (name + '.veraltet.csv')).write_text('Lauf März', encoding='utf-8')
+    assert m.main(['--profil', str(tmp_path / 'fehlt'), '--umsätze', 'fehlt', '--belege', 'fehlt']) == 1
+    for name in namen:
+        assert not (ordner / (name + '.csv')).exists()
+        assert (ordner / (name + '.veraltet.csv')).read_text() == 'Lauf März'
+        assert (ordner / (name + '.1.veraltet.csv')).read_text() == 'Lauf April'
+
+
+def test_muster_alternativen_bleiben_vollständig_verankert(daten):
+    u, _ = daten
+    regel = dict(art='steuerzahlung', partner=u['partner'], verwendungszweck_muster='^USt|ESt$',
+                 währung='EUR', richtung='ausgang', nachweis='Erfundener Nachweis')
+    profil = {'module': {'datev-zuordnung': {'sonderfälle': [regel]}}}
+    for zweck in ('USt Zusatz', 'Zusatz ESt', 'USt\n'):
+        assert not m.abgleichen([dict(u, verwendungszweck=zweck)], [], profil)['sichere_buchungen']
+    profil['module']['datev-zuordnung']['sonderfälle'].append(dict(regel))
+    assert m.abgleichen([dict(u, verwendungszweck='USt')], [], profil)['unsichere_faelle']
+
+
+def test_profil_verlangt_genau_eine_zweckregel(daten):
+    from scripts.profil import lade_musterfirma, prüfe
+    u, _ = daten
+    regel = dict(art='steuerzahlung', partner=u['partner'], währung='EUR',
+                 richtung='ausgang', nachweis='Erfundener Nachweis')
+    profil = lade_musterfirma()
+    profil['module']['datev-zuordnung']['sonderfälle'] = [regel]
+    assert prüfe(profil)[0]
+    regel.update(verwendungszweck='USt', verwendungszweck_muster='^USt$')
+    assert prüfe(profil)[0]
+
+
+def test_ausgabeliste_als_eingabe_nicht_verschieben(tmp_path, monkeypatch):
+    ordner = tmp_path / 'datev'
+    ordner.mkdir()
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    eingabe = ordner / 'fehler.csv'
+    eingabe.write_text('Eingabe erhalten', encoding='utf-8')
+    assert m.main(['--profil', 'fehlt', '--umsätze', str(eingabe), '--belege', 'fehlt']) == 1
+    assert eingabe.read_text() == 'Eingabe erhalten'
+    assert not eingabe.with_suffix('.veraltet.csv').exists()

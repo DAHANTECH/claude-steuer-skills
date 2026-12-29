@@ -153,3 +153,66 @@ und die beiden vorhandenen, nicht nach `origin/main` übernommenen Feature-Commi
 Commit und Merge sind ausdrücklich nicht beauftragt. UNGEPRÜFT bleiben Remote-CI
 und der fremde Kickoff zu Schritt 2; Fetch und Remote-Abfragen waren technisch
 gesperrt. Regelprüfung erfolgreich. Kein Handlungsbedarf im Korrekturauftrag.
+
+
+## Nachtrag: Schritt 4, Runde 2, fünf Reviewpunkte
+
+Prüfzeit: 2026-12-29T19:25:31.756354+00:00.
+Dieser Nachtrag ersetzt für die fünf beauftragten Befunde die früheren offenen
+P2-/P3-Aussagen. Änderungen ausschließlich in den vier freigegebenen Modulordnern,
+weiter auf `feature/datev`, kein Commit und kein weiterer Worktree.
+
+### Behoben
+
+- Nummernlose Bons bleiben für bestehende Verknüpfungen verfügbar. Neue Vorschläge
+  bleiben ausgeschlossen. Korrekt gegenseitig verknüpfte Bons erscheinen weder als
+  Fehler in der CSV noch als nicht abgleichbarer Fall im Monatsbericht. Betrag,
+  Währung, Richtung, Verknüpfungskonflikte und Mehrfachverwendung bleiben geprüft.
+- Nicht abgleichbare Belege sperren nur bei Belegdatum im Monat oder Umsatzverweis
+  auf eine Monatsbewegung. Andere Monate bleiben ohne diese Sperre. Vollständigkeit
+  wird weiterhin über den gesamten gelieferten Belegbestand geprüft.
+- Vor jedem Monatslauf wird ein vorhandener Bericht als `*.veraltet.json` gesichert.
+  Bei fehlenden oder ungültigen Eingaben bleibt daher kein alter aktueller Bericht.
+  Neue Berichte enthalten `erstellt` mit UTC-Zeit und `nachweis.stand`, auch bei Sperre.
+- Vor jedem Abgleichslauf werden alte Listen als `*.veraltet.csv` gesichert.
+  Bestehende Sicherungen bleiben erhalten; zusätzliche erhalten eine laufende Nummer.
+  Ausgabepfade, die zugleich Eingaben sind, werden vor dem Umbenennen abgelehnt.
+- Sonderfallregeln erlauben genau einen festen Verwendungszweck oder das optionale
+  `verwendungszweck_muster`. Schema und Laufzeit prüfen Form und Regex-Syntax;
+  `re.fullmatch` erzwingt vollständige Treffer auch bei Regex-Alternativen.
+  Partner, Währung, Richtung, Nachweis und Konfliktprüfung bleiben erforderlich.
+- Alle vier SKILL.md aktualisiert, einschließlich Warnung vor zu breiten und
+  aufwendig auswertbaren Mustern sowie Umgang mit alten Ausgaben.
+
+### Prüfungen
+
+Vor der Umsetzung zeigten die erweiterten Tests 16 Fehlschläge und 57 bestandene
+Fälle. Nach der Umsetzung und ergänzenden Schutztests aus der Worktree-Wurzel,
+mit dem Interpreter der vorhandenen Projektumgebung, ohne Bytecode und pytest-Cache:
+
+- `python -m pytest -q -p no:cacheprovider`: 155 bestanden.
+- `python scripts/profil.py --musterfirma`: 0 Fehler, 0 Warnungen.
+- `python scripts/leak_check.py`: 0 Treffer bei 147 privaten Sperrbegriffen.
+- `git diff --check`: ohne Befund.
+
+Geprüft sind auch die tatsächliche leere Fehler-CSV für einen verknüpften Bon,
+Nachbarmonate, Monatsbezug über Umsatz-ID, wechselnde Steuerzeiträume und
+Auszahlungskennungen, unpassende Zwecke/Partner/Währungen/Richtungen, ungültige
+Muster, mehrdeutige Regeln, wiederholte Sicherungen und Abbruch nach einem vorher
+erfolgreichen Monatslauf. Testdaten sind erfunden und Dateien entstehen nur temporär.
+Kein neuer vollständiger Python-3.12-Nachweis; getestet mit der vorhandenen Umgebung.
+
+### Grenzen und Übergabe
+
+Keine zusätzliche private Quelllogik übernommen. Toleranzabgleich, Sammelzahlungen,
+Währungsumrechnung, Steuerberechnung und DATEV-Schreibtransport bleiben bewusst
+außerhalb der Änderung. Keine Wünsche an gemeinsame Dateien, keine offenen
+Funktionspunkte aus diesem Auftrag. Keine Browserprüfung; diese übernimmt wie
+beauftragt die steuernde Sitzung. gbrain war nicht verfügbar; lokale Vorgaben und
+Projektdateien bilden die Grundlage, ohne zusätzliche gbrain-Aktualitätsprüfung.
+
+Abschluss-Check ausgeführt: OFFEN sind die beauftragten uncommitteten Änderungen
+und vier bereits vorhandene Feature-Commits gegenüber `origin/main`. Commit und
+Merge sind nicht beauftragt. UNGEPRÜFT sind Remote-CI und der fremde Kickoff zu
+Schritt 2. Fetch und Remote-Abfragen waren beim Check technisch gesperrt, die
+lokale Regelprüfung war erfolgreich. Keine fremden Dateien aufgeräumt.

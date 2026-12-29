@@ -74,7 +74,8 @@ def validiere(zeilen, art):
             if art == 'beleg' and (not z['rechnungsnummer'].strip() or wert < 0):
                 nicht_abgleichbar.append(dict(umsatz_id='', beleg_id=z['id'], status='NICHT_ABGLEICHBAR',
                                              grund=f'{art}, Zeile {nr}: Rechnungsnummer fehlt oder negativer Belegbetrag; manuell prüfen'))
-                continue
+                if wert < 0:
+                    continue
             gültig.append(z)
         except (ValueError, KeyError) as exc:
             fehler.append(dict(umsatz_id=z.get('id', '') if art == 'bank' else '',
@@ -91,6 +92,8 @@ def verletzungen(u, b, bestehend=False):
         gründe.append('Währung abweichend')
     if not bestehend and abs((datum(u['datum']) - datum(b['datum'])).days) > 3:
         gründe.append('Datum außerhalb ±3 Tage')
+    if not bestehend and not b['rechnungsnummer'].strip():
+        gründe.append('Rechnungsnummer fehlt')
     nummer = re.escape(b['rechnungsnummer'])
     if not bestehend and not re.search(r'(?<![\w/-])' + nummer + r'(?![\w/-])', u['verwendungszweck'], re.I):
         gründe.append('Rechnungsnummer nicht vollständig im Verwendungszweck')
@@ -102,10 +105,29 @@ def verletzungen(u, b, bestehend=False):
 
 
 def sonderregeln(profil):
-    return profil.get('module', {}).get('datev-zuordnung', {}).get('sonderfälle', [])
+    regeln = profil.get('module', {}).get('datev-zuordnung', {}).get('sonderfälle', [])
+    for regel in regeln:
+        if ('verwendungszweck' in regel) == ('verwendungszweck_muster' in regel):
+            raise ValueError('Genau Verwendungszweck oder Verwendungszweckmuster angeben')
+        if 'verwendungszweck_muster' in regel:
+            muster = regel['verwendungszweck_muster']
+            if not isinstance(muster, str) or not muster.startswith('^') or not muster.endswith('$'):
+                raise ValueError('Verwendungszweckmuster muss mit ^ beginnen und mit $ enden')
+            try:
+                re.compile(muster)
+            except re.error as exc:
+                raise ValueError('Ungültiges Verwendungszweckmuster') from exc
+    return regeln
+
+
+def zweck_passt(regel, zweck):
+    if 'verwendungszweck_muster' in regel:
+        return re.fullmatch(regel['verwendungszweck_muster'], zweck) is not None
+    return normal(regel['verwendungszweck']) == normal(zweck)
 
 
 def abgleichen(umsätze, belege, profil, fortschritt=None):
+    profilregeln = sonderregeln(profil)
     bank, fehler_bank, _ = validiere(umsätze, 'bank')
     dokumente, fehler_belege, nicht_abgleichbar = validiere(belege, 'beleg')
     ergebnis = {'sichere_buchungen': [], 'unsichere_faelle': [],
@@ -125,9 +147,9 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
         treffer = kandidaten[u['id']]
         zeile = dict(umsatz_id=u['id'], beleg_id='', status='PRÜFEN', grund='')
         ziel = 'unsichere_faelle'
-        regeln = [r for r in sonderregeln(profil)
+        regeln = [r for r in profilregeln
                   if normal(r['partner']) == normal(u['partner'])
-                  and normal(r['verwendungszweck']) == normal(u['verwendungszweck'])
+                  and zweck_passt(r, u['verwendungszweck'])
                   and r['währung'] == u['währung']
                   and r['richtung'] == ('eingang' if betrag(u['betrag']) > 0 else 'ausgang')]
         if fehler_belege:
@@ -161,8 +183,9 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
         elif len(regeln) > 1:
             zeile['grund'] = 'Mehrere Profilregeln passen; Regelwerk klären'
         else:
-            hinweise = [b for b in dokumente if normal(b['partner']) == normal(u['partner'])
-                        or b['rechnungsnummer'].casefold() in u['verwendungszweck'].casefold()]
+            hinweise = [b for b in dokumente if b['rechnungsnummer'].strip()
+                        and (normal(b['partner']) == normal(u['partner'])
+                             or b['rechnungsnummer'].casefold() in u['verwendungszweck'].casefold())]
             if hinweise:
                 zeile['grund'] = ' | '.join(b['id'] + ': ' + ', '.join(verletzungen(u, b)) for b in hinweise)
                 if min(len(verletzungen(u, b)) for b in hinweise) > 1:
@@ -174,7 +197,23 @@ def abgleichen(umsätze, belege, profil, fortschritt=None):
         ergebnis[ziel].append(zeile)
         if fortschritt:
             fortschritt(i, len(bank))
+    bestätigt = {z['beleg_id'] for z in ergebnis['sichere_buchungen']
+                 if z['status'] == 'BEREITS_ZUGEORDNET'}
+    ergebnis['fehler'] = [z for z in ergebnis['fehler']
+                          if z['status'] != 'NICHT_ABGLEICHBAR' or z['beleg_id'] not in bestätigt]
     return ergebnis
+
+
+def veralten(pfad):
+    """Vorigen Lauf umbenennen, ohne frühere Sicherungen zu überschreiben."""
+    if not pfad.exists():
+        return
+    ziel = pfad.with_suffix('.veraltet' + pfad.suffix)
+    nummer = 0
+    while ziel.exists() or ziel.is_symlink():
+        nummer += 1
+        ziel = pfad.with_suffix(f'.{nummer}.veraltet' + pfad.suffix)
+    pfad.rename(ziel)
 
 
 def schreiben(ergebnis, ordner):
@@ -193,6 +232,14 @@ def main(argv=None):
     parser.add_argument('--belege', type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        ordner = daten_pfad('datev')
+        ausgaben = [ordner / (name + '.csv')
+                    for name in ('sichere_buchungen', 'unsichere_faelle', 'fehler')]
+        eingaben = {args.profil.resolve(), args.umsätze.resolve(), args.belege.resolve()}
+        if any(p.resolve() in eingaben for p in ausgaben):
+            raise ValueError('Ausgabepfad würde eine Eingabedatei überschreiben')
+        for pfad in ausgaben:
+            veralten(pfad)
         profil = lade(args.profil)
         fehler, _ = prüfe(profil)
         if fehler:
@@ -201,10 +248,6 @@ def main(argv=None):
         belege = csv_lesen(args.belege, BELEG)
         ergebnis = abgleichen(umsätze, belege, profil,
                              lambda i, n: print(f'Fortschritt {i}/{n}', file=sys.stderr))
-        ordner = daten_pfad('datev')
-        eingaben = {args.profil.resolve(), args.umsätze.resolve(), args.belege.resolve()}
-        if any((ordner / (name + '.csv')).resolve() in eingaben for name in ergebnis):
-            raise ValueError('Ausgabepfad würde eine Eingabedatei überschreiben')
         schreiben(ergebnis, ordner)
         print(json.dumps({k: len(v) for k, v in ergebnis.items()}, ensure_ascii=False))
         return 0

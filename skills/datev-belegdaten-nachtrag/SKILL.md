@@ -74,6 +74,14 @@ sämtliche Änderungen am Beleg. `bestätige(vorher, nachher, plan)` prüft das 
 sämtliche übergebenen unveränderten Felder. Für die Statusprüfung müssen diese in
 `vorher` und `nachher` enthalten sein. Der Helfer schreibt keine Dateien.
 
+## Übergabe an den Abgleich
+
+Bei Kassenbons ohne Rechnungsnummer keine Nummer erfinden. Eine bereits bestätigte
+Verknüpfung kann `datev-zuordnung` trotzdem prüfen; neue automatische Vorschläge
+bleiben ohne Nummer ausgeschlossen. Nach jedem Nachtrag neue Exporte verwenden
+und den Abgleich erneut ausführen. Listen mit `.veraltet.csv` und Monatsberichte
+mit `.veraltet.json` sind ausschließlich frühere Laufstände.
+
 ## Grenzen
 
 Keine Kontierung, kein BU-Schlüssel, keine Steuerbewertung oder automatische Korrektur
