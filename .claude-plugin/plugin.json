@@ -1,0 +1,20 @@
+{
+  "name": "steuer-skills",
+  "version": "0.1.0",
+  "description": "Buchhaltung und Steuern für Selbstständige und kleine Firmen in DE/AT: Belegeingang aus Gmail, DATEV, Steuerpaket mit Excel, Voranmeldung für ELSTER, OSS, ZM, Fahrtenbuch, Steuergestaltung.",
+  "author": {
+    "name": "DAHANTECH"
+  },
+  "homepage": "https://github.com/DAHANTECH/claude-steuer-skills",
+  "repository": "https://github.com/DAHANTECH/claude-steuer-skills",
+  "license": "MIT",
+  "keywords": [
+    "steuer",
+    "buchhaltung",
+    "datev",
+    "elster",
+    "ustva",
+    "oss",
+    "beleg"
+  ]
+}

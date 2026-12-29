@@ -1,0 +1,14 @@
+{
+  "name": "dahantech",
+  "owner": {
+    "name": "DAHANTECH"
+  },
+  "description": "Claude-Skills von DAHANTECH für Buchhaltung und Steuern in Deutschland und Österreich.",
+  "plugins": [
+    {
+      "name": "steuer-skills",
+      "source": "./",
+      "description": "Buchhaltung und Steuern für Selbstständige und kleine Firmen in DE/AT: Belegeingang aus Gmail, DATEV, Steuerpaket mit Excel, Voranmeldung für ELSTER, OSS, ZM, Fahrtenbuch, Steuergestaltung."
+    }
+  ]
+}
