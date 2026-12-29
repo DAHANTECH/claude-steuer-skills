@@ -3,6 +3,7 @@
 import argparse
 import calendar
 import io
+import json
 import re
 import sys
 from datetime import date
@@ -220,7 +221,9 @@ def erzeuge(p, zeitraum, ziel=None):
     ziel = Path(ziel) if ziel is not None else profilwerkzeug.daten_pfad('steuerpaket', zeitraum)
     excel = ziel / f'Steuerpaket_{zeitraum}.xlsx'
     protokoll = ziel / f'Prüfprotokoll_{zeitraum}.md'
-    if excel.exists() or protokoll.exists():
+    # Schmale Übergabe an das Modul ustva (Format in skills/ustva/SKILL.md).
+    übergabe = ziel / 'kennzahlen.json'
+    if excel.exists() or protokoll.exists() or übergabe.exists():
         raise ValueError('Zieldatei vorhanden; vorhandenes Paket schützen, anderes --ziel wählen')
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -269,6 +272,9 @@ def erzeuge(p, zeitraum, ziel=None):
         datei.write(inhalt.getvalue())
     with protokoll.open('x', encoding='utf-8') as datei:
         datei.write('\n'.join(md))
+    with übergabe.open('x', encoding='utf-8') as datei:
+        json.dump({'zeitraum': zeitraum, 'kennzahlen': {k: format(w, '.2f') for k, w in kz.items()}},
+                  datei, ensure_ascii=False, indent=2)
     return excel, protokoll
 
 

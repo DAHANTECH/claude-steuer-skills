@@ -1,3 +1,4 @@
+import json
 """Erfundene Belege; Sollwerte unabhängig auf Papier hergeleitet, keine Produktivdaten."""
 import subprocess
 import sys
@@ -95,6 +96,8 @@ def test_excel_musterfirma_alle_kennzahlen_von_hand(fall):
                 '46': '100', '47': '19', '84': '50', '85': '9.50', '66': '22.20',
                 '67': '28.50', '83': '162.80'}
     assert kennzahlen(excel) == {k: Decimal(v) for k, v in erwartet.items()}
+    übergabe = json.loads((excel.parent / 'kennzahlen.json').read_text(encoding='utf-8'))
+    assert übergabe == {'zeitraum': '2026-11', 'kennzahlen': {k: f'{Decimal(v):.2f}' for k, v in erwartet.items()}}
     wb = openpyxl.load_workbook(excel, data_only=True)
     assert wb.sheetnames == ['Übersicht', 'Ausgang', 'Eingang-Vorsteuer', 'UStVA-Kennzahlen', 'EÜR', 'Hinweise']
     assert wb['Ausgang'].max_row == 7
