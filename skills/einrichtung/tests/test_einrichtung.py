@@ -294,3 +294,21 @@ def test_noch_fehlendes_paket_ist_offen_nicht_fertig(muster, tmp_path, monkeypat
     ausgabe = capsys.readouterr().out
     assert 'OFFEN: Modulpaket fehlt' in ausgabe
     assert 'weder betriebsbereite Dienste' in ausgabe
+
+
+def test_fahrtenbuch_ohne_driversnote_verlangt_keinen_abschnitt(muster, capsys, tmp_path):
+    p = copy.deepcopy(muster)
+    p['systeme']['fahrtenbuch'] = 'papier'
+    p['module'].pop('fahrtenbuch', None)
+    assert 'fahrtenbuch' in einrichtung.module_für(p)
+    assert 'fahrtenbuch' not in einrichtung.fehlende_abschnitte(p)
+    datei = tmp_path / 'profil.yaml'
+    datei.write_text(yaml.safe_dump(p, allow_unicode=True), encoding='utf-8')
+    einrichtung.main(['--profil', str(datei)])
+    assert 'OFFEN: fahrtenbuch' in capsys.readouterr().out
+
+
+def test_fahrtenbuch_mit_driversnote_verlangt_abschnitt(muster):
+    p = copy.deepcopy(muster)
+    p['module'].pop('fahrtenbuch', None)
+    assert 'fahrtenbuch' in einrichtung.fehlende_abschnitte(p)

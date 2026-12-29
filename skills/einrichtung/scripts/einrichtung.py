@@ -102,7 +102,13 @@ def fehlende_abschnitte(profil, skills=SKILLS):
     if not isinstance(abschnitte, dict):
         abschnitte = {}
     return [name for name in module_für(profil)
-            if (Path(skills) / name / 'profil.schema.json').is_file() and name not in abschnitte]
+            if (Path(skills) / name / 'profil.schema.json').is_file() and name not in abschnitte
+            and (name != 'fahrtenbuch' or fahrtenbuch_unterstützt(profil))]
+
+
+def fahrtenbuch_unterstützt(profil):
+    """Das Fachmodul rechnet nur deutsche Pkw aus einem Driversnote-Export."""
+    return profil['firma']['sitzland'] == 'DE' and profil['systeme']['fahrtenbuch'] == 'driversnote'
 
 
 def vorlage(modul, skills=SKILLS):
@@ -140,6 +146,9 @@ def main(argv=None):
     if profil['firma']['sitzland'] == 'DE' and profil['systeme']['buchhaltung'] != 'datev_unternehmen_online':
         print('OFFEN: steuerpaket-de: Format offen; ohne DATEV Unternehmen online nicht eingeschaltet. '
               'Exportformat zuerst klären.')
+    if 'fahrtenbuch' in module_für(profil) and not fahrtenbuch_unterstützt(profil):
+        print('OFFEN: fahrtenbuch rechnet nur deutsche Pkw aus Driversnote; Aufzeichnung und Fahrzeugart '
+              'zuerst mit dem Nutzer klären, keinen Pkw eintragen, wenn es keiner ist.')
     print('Eingeschaltete Module (Auswahl, keine Ausführungsfreigabe):')
     for name, grund in module_für(profil).items():
         beschreibung, schritt = MODULE[name]

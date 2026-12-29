@@ -26,56 +26,32 @@ funktionsfähige Anbindung oder Erlaubnis zum Versenden, Buchen oder Abgeben.
 
 ## Einrichtung Schritt für Schritt
 
-### 1. Speicherort und vorhandenes Profil klären
+### 1. Arbeitsordner und Python-Umgebung anlegen
 
-Vor persönlichen Fragen den privaten Arbeitsordner klären und einen Ort **außerhalb jedes
-Repos** empfehlen. Eine Datei je Firma. Profil und Daten niemals ins Repo schreiben, auch
-nicht in ignorierte Ordner. Der bisherige Hinweis auf `profil/profil.yaml` in gemeinsamen
-Dateien ist für echte Nutzerdaten durch diese externe Ablage zu ersetzen.
+Profil und Daten liegen **außerhalb des Pakets**, damit Updates sie nie berühren. Standard ist
+`~/Steuer-Skills/` mit `profil.yaml` und `daten/`; `scripts/profil.py` nutzt ihn ohne weitere
+Einstellung (`profil_pfad()`, `daten_pfad(...)`). Einen anderen Ort nur auf Wunsch des Nutzers, dann
+über `STEUER_SKILLS_PROFIL` und `STEUER_SKILLS_DATEN` (macOS/Linux in `~/.zshrc` oder `~/.bashrc`,
+Windows per `[Environment]::SetEnvironmentVariable(..., 'User')`), danach Claude neu starten.
 
-Die gemeinsamen Funktionen aus `../../scripts/profil.py` verwenden:
-`profil_pfad()` für das Profil und `daten_pfad(...)` für Belege, Exporte und Notizen.
-Ohne Variablen zeigen diese Funktionen ins Repo. Deshalb beide Variablen ausdrücklich setzen.
-Vor Schreiben den tatsächlich aufgelösten Pfad einschließlich Symlinks prüfen; ein äußerer
-Ordnername genügt nicht, wenn ein Link zurück ins Repo zeigt. Bestehende fremde Dateien nicht
-überschreiben. Bei Profiländerungen zuerst eine private Sicherung erstellen und nur besprochene
-Felder ändern; vorhandene Modulabschnitte erhalten. Keine echte Profilkopie im Chat ausgeben.
+Vorhandenes Profil zuerst lesen und nur besprochene Felder ändern; vor Änderungen eine Sicherung
+`profil.yaml.bak` anlegen. Keine echte Profilkopie im Chat ausgeben.
 
-**macOS (übliche zsh) und Linux (bash oder zsh):** Folgende Beispielpfade nach Wahl des Nutzers
-anpassen, dann im aktuellen Terminal setzen:
+Python-Umgebung einmalig anlegen (Python 3.12 oder neuer):
 
 ```bash
-export STEUER_SKILLS_PROFIL="$HOME/Steuer-Skills-Privat/profil.yaml"
-export STEUER_SKILLS_DATEN="$HOME/Steuer-Skills-Privat/daten"
+mkdir -p ~/Steuer-Skills/daten
+python3 -m venv ~/Steuer-Skills/.venv
+~/Steuer-Skills/.venv/bin/python -m pip install -r "${CLAUDE_PLUGIN_ROOT}/requirements.txt"
 ```
 
-Für dauerhafte Nutzung die beiden Zeilen genau einmal in die tatsächlich verwendete
-Shell-Konfiguration aufnehmen: zsh auf macOS/Linux `~/.zshrc`, interaktive bash unter Linux
-`~/.bashrc`, bash als Login-Shell auf macOS `~/.bash_profile`. Vorher bestehende Einträge lesen,
-keine zweite widersprüchliche Definition anhängen. Terminal neu öffnen und Claude Code daraus
-starten. Andere Shells benötigen ihre eigene Syntax. Grafisch gestartetes Claude Desktop erbt
-Shell-Dateien nicht zuverlässig: Variablen in der jeweiligen lokalen Werkzeugkonfiguration
-setzen oder das Werkzeug aus der konfigurierten Shell starten und die wirksamen Pfade prüfen.
-
-**Windows (PowerShell):** Beispielpfade nach Wahl des Nutzers anpassen:
-
-```powershell
-$env:STEUER_SKILLS_PROFIL = Join-Path $HOME 'Steuer-Skills-Privat\profil.yaml'
-$env:STEUER_SKILLS_DATEN = Join-Path $HOME 'Steuer-Skills-Privat\daten'
-[Environment]::SetEnvironmentVariable('STEUER_SKILLS_PROFIL', $env:STEUER_SKILLS_PROFIL, 'User')
-[Environment]::SetEnvironmentVariable('STEUER_SKILLS_DATEN', $env:STEUER_SKILLS_DATEN, 'User')
-```
-
-Die ersten beiden Zeilen gelten sofort für diese Sitzung; die letzten beiden dauerhaft für
-neu gestartete Programme des Nutzers. Terminal und Claude vollständig neu starten. Keine
-Administratorrechte nötig. Profil-Elternordner und Datenordner erst nach Pfadprüfung anlegen.
-Bei jedem Betriebssystem in der tatsächlich verwendeten Sitzung `profil_pfad()` und
-`daten_pfad()` prüfen. Die Variablen enthalten nur Pfade, keine Zugangsdaten.
+Unter Windows `~/Steuer-Skills/.venv/Scripts/python.exe`. In allen Skills dieses Pakets meint
+`python` diesen Interpreter.
 
 ### 2. Gespräch in sieben Blöcken führen
 
 [fragen.yaml](fragen.yaml) enthält Feldpfad, Frage, Erklärung, Bedingung und gegebenenfalls
-erlaubte Schemawerte. Kernschema ist `../../profil/profil.schema.json`.
+erlaubte Schemawerte. Kernschema ist `${CLAUDE_PLUGIN_ROOT}/profil/profil.schema.json`.
 In der Reihenfolge **Person, Firma, Steuer, Verkauf, Systeme, Werkzeuge, Empfehlungen** arbeiten.
 Je Runde **höchstens vier Fragen**, auch wenn ein Block länger ist. Zu jeder gestellten Frage
 den einen Erklärungssatz in Alltagssprache nennen. Mehrfachauswahl verständlich erklären;
@@ -105,12 +81,11 @@ Schema-Defaults nicht als Nutzerzustimmung behandeln, insbesondere bei Empfehlun
 2. Mit dem gemeinsamen Werkzeug prüfen, aus diesem Skill-Ordner:
 
    ```bash
-   python ../../scripts/profil.py "$STEUER_SKILLS_PROFIL"
-   python scripts/einrichtung.py --profil "$STEUER_SKILLS_PROFIL"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/profil.py"
+   python "${CLAUDE_SKILL_DIR}/scripts/einrichtung.py"
    ```
 
-   Unter PowerShell statt `"$STEUER_SKILLS_PROFIL"` den Ausdruck `$env:STEUER_SKILLS_PROFIL`
-   verwenden. Falls Python als `python3` installiert ist, entsprechend aufrufen.
+   `python` ist der Interpreter aus Schritt 1.
 3. Fehler anhand der tatsächlichen Antworten beheben. Warnungen einzeln erklären und mit dem
    Nutzer klären, Entscheidung und Nachweis privat notieren. Keine Werte ändern, nur damit
    eine Warnung verschwindet. Bei noch offenem Pflichtfeld bleibt die Einrichtung unvollständig.
@@ -162,8 +137,7 @@ Nach Installation erneut prüfen, damit neu hinzugekommene Pflichtabschnitte erk
 
 ## Ablauf und Abschluss
 
-Die CLI ist rein lesend: `python scripts/einrichtung.py [--profil PFAD]` aus diesem Ordner
-oder `python skills/einrichtung/scripts/einrichtung.py [--profil PFAD]` aus der Paketwurzel.
+Die CLI ist rein lesend: `python "${CLAUDE_SKILL_DIR}/scripts/einrichtung.py" [--profil PFAD]`.
 Ohne Argument gilt `profil_pfad()`. Sie schreibt kein Profil und aktiviert keine Dienste.
 Exit 0 bedeutet **gültiges Profil und keine fehlenden Abschnitte der vorhandenen Schemas**,
 Exit 1 bedeutet fehlende/ungültige Eingabe oder fehlende Abschnitte. Warnungen und fehlende
@@ -195,8 +169,8 @@ Programme oder kostenpflichtigen Läufe ohne passenden Auftrag.
 
 ## Fundstellen
 
-Technischer Stand **29.12.2026**: Kernschema, Musterfirma, `../../scripts/profil.py`,
-`../../docs/MODULE.md` und die vorhandenen Modul-Skills, Schemas und Beispiele.
+Technischer Stand **29.12.2026**: Kernschema, Musterfirma, `${CLAUDE_PLUGIN_ROOT}/scripts/profil.py`,
+`${CLAUDE_PLUGIN_ROOT}/docs/MODULE.md` und die vorhandenen Modul-Skills, Schemas und Beispiele.
 Die Auswahlregeln sind technische Weiterleitungen, keine Prüfung einer Abgabepflicht.
 
 Die Ableitung „GmbH → Bilanz“ stützt sich in DE auf
@@ -206,29 +180,3 @@ Kapitalgesellschaften auf [§ 189 Abs. 1 UGB](https://www.ris.bka.gv.at/NormDoku
 Amtliche Quellen am 29.12.2026 abgeglichen; Rechtsform, konkrete Haftungsstruktur und betroffenen
 Zeitraum vor Anwendung prüfen. Weitergehende Steuerregeln und aktuelle Fundstellen gehören in
 OSS-, ZM-, UStVA- und Länder-Skills, nicht in eine stillschweigende Einrichtungsschätzung.
-
-## Baubericht und offene Integration
-
-Geliefert: Gesprächsleitfaden, vollständiger Fragenkatalog, reine Auswahlfunktion, Vorlagenleser,
-Abschnittsprüfung und lesende CLI. 37 eigene Tests; Gesamtprüfung am 29.12.2026:
-**324 Tests bestanden**, Musterfirma **0 Fehler, 0 Warnungen**, Datenschutzprüfung
-**0 Treffer mit 147 privaten Sperrbegriffen**. Ausgeführt mit der bestehenden Python-3.14-
-Testumgebung; Python 3.12 hatte lokal keine Testabhängigkeiten und ist daher nicht laufzeitgeprüft.
-Der erste Testversuch im System-Python scheiterte am fehlenden Paket `jsonschema`.
-
-Bewusst weggelassen: eigener Installer, automatische Änderungen an Profil und Shell-Konfiguration,
-Diensteinrichtung, Versand und Steuerberechnungen. Bestehende Profilfunktionen werden wiederverwendet;
-Musterwerte bleiben Vorlagen und werden nicht automatisch zu Nutzerangaben. Für diesen Auftrag
-wurden keine zusätzlichen privaten Quellpfade genannt; Grundlage sind die angegebenen Repo-Dateien.
-
-Offen für die Integration: Die fünf parallelen Modulpakete fehlen im geprüften Worktree und werden
-als bekannte, noch bereitzustellende Module ausgewiesen. Nach ihrem Einbau erneut prüfen.
-Wünsche an gemeinsame Dateien: `CLAUDE.md` und `README.md` sollten auf diesen Skill und externe
-Profil-/Datenordner verweisen. Die bisherige Empfehlung für ein Profil im Repo widerspricht dem
-Datenschutzziel dieses Auftrags. Im Kernschema wäre eine Zuordnung von Kundentypen zu Ländern
-nützlich, damit EU-B2B nicht nur als Prüfbedarf erkannt wird. Keine gemeinsamen Dateien geändert.
-
-Abschlusscheck ausgeführt, Netzwerkaufrufe dabei technisch unterbunden: Änderungen unter
-`skills/einrichtung/` bleiben auftragsgemäß uncommittiert. CI ist ungeprüft; der lokal bekannte
-`origin/main` liegt einen Commit voraus. Der vorhandene Kickoff zu Schritt 2 gehört nicht zu diesem
-Auftrag. Kein Commit, Merge, Aufräumen fremder Dateien oder Browserlauf durchgeführt.
