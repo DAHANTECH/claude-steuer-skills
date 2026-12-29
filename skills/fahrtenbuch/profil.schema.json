@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "module.fahrtenbuch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fahrzeugkennung", "fahrzeugart"],
+  "properties": {
+    "fahrzeugkennung": {"type": "string", "pattern": "\\S", "description": "Eigene eindeutige Kennung des einzigen Fahrzeugs im Export."},
+    "fahrzeugart": {"const": "pkw", "description": "Andere Fahrzeugarten werden nicht berechnet."}
+  }
+}
