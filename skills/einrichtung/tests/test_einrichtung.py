@@ -39,7 +39,7 @@ def test_musterfirma_auswahl_und_unverändert(muster):
     assert set(gewählt) == {
         'belegeingang', 'steuerpaket-de', 'elster-nachricht', 'ustva', 'oss', 'zm',
         'datev-schnittstelle', 'datev-belegdaten-nachtrag', 'datev-zuordnung', 'monatsabschluss',
-        'fahrtenbuch', 'steuergestaltung', 'vermoegensschutz',
+        'fahrtenbuch', 'steuergestaltung', 'vermoegensschutz', 'rechner',
     }
     assert all(gewählt.values())
     assert 'Nachfrage' in gewählt['vermoegensschutz']
@@ -49,7 +49,7 @@ def test_musterfirma_auswahl_und_unverändert(muster):
 def test_kleinunternehmer_dienstleistung_ohne_fahrzeug(muster):
     profil = dienstleistung(muster)
     assert einrichtung.profilwerkzeug.prüfe(profil) == ([], [])
-    assert set(einrichtung.module_für(profil)) == {'belegeingang', 'elster-nachricht'}
+    assert set(einrichtung.module_für(profil)) == {'belegeingang', 'elster-nachricht', 'rechner'}
 
 
 def test_gmbh_mit_sitz_at(muster):

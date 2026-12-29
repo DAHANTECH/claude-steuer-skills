@@ -52,6 +52,7 @@ Apps Script) und ein GitHub-Konto.
 | `fahrtenbuch` | Driversnote-Export für die Steuer: Kilometer, Pauschale, Firmenwagen, Eigenbeleg |
 | `steuergestaltung` | Legale Steuergestaltung als Empfehlung mit Ersparnis, Frist, Risiko und Fundstelle |
 | `vermoegensschutz` | Vorbeugender legaler Vermögensschutz als Empfehlung |
+| `rechner` | Grafische Rechner im Browser: Jahresendrechner (Ausgabe vor dem 31.12.?), Einzelunternehmen oder GmbH, Fixkosten und Break-Even |
 
 ## Ausbaustufen
 

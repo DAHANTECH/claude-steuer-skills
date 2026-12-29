@@ -43,6 +43,8 @@ MODULE = {
                         'Empfehlungsmodus und Risikoneigung bestätigen; Steuerjahr und Originalnachweise bereitstellen.'),
     'vermoegensschutz': ('Erstellt Empfehlungen zum vorbeugenden Vermögensschutz.',
                         'Empfehlungsmodus bestätigen und Verträge sowie konkrete Risiken bereitstellen.'),
+    'rechner': ('Grafische Rechner im Browser: Jahresende, Einzelunternehmen oder GmbH, Fixkosten und Break-Even.',
+                'Vorbelegung schreiben und die App mit start.py öffnen.'),
 }
 
 
@@ -89,6 +91,8 @@ def module_für(profil):
         if modus in ('auf_nachfrage', 'proaktiv'):
             gewählt[name] = ('Empfehlungen nur auf ausdrückliche Nachfrage.' if modus == 'auf_nachfrage'
                              else 'Passende Empfehlungen proaktiv erlaubt; keine Umsetzungsvollmacht.')
+    if firma.get('sitzland') == 'DE':
+        gewählt['rechner'] = 'Tarifstand Deutschland; Schätzrechner ohne Server, Daten nur im Browser.'
     return gewählt
 
 

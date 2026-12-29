@@ -16,6 +16,18 @@
   Python-Umgebung, Fragenkatalog und Musterfirma als Vorlage, Verhalten bei fehlenden Pflichtangaben, Wortlaut
   „passende Module“ statt „eingeschaltet“.
 
+## 29.12.2026 (Abend): Rechner-App und Lizenz
+
+- Lizenz jetzt AGPL-3.0 wie FYNESTRA (Herausgeber ist alleiniger Urheber beider Projekte).
+- Neues Modul `rechner`: Jahresendrechner, Finanzrechner mit Rechtsform-Vergleich und Fixkosten/Break-Even mit
+  der originalen FYNESTRA-Oberfläche als eigenständige Browser-App (`apps/rechner`, Build in
+  `skills/rechner/app`), ohne Server, Daten nur im Browser, Vorbelegung aus Profil und Steuerpaket.
+- Gefunden und behoben: Bei Verheirateten zeigte der Rechtsform-Rechner Tarifzone und Grenzsteuersatz am
+  gemeinsamen statt am halben Gewinn (Steuerbetrag selbst war richtig). Der Fehler stammt aus FYNESTRA und
+  steckt dort noch.
+- Prüfungen: 462 Python-Tests, 517 Vitest-Tests, Node-Tests, Build, Datenschutz-Sperre 0 Treffer; Sichtprüfung
+  aller drei Rechner im Browser ohne Konsolenfehler. Tarifstand 2026; Planjahre 2024 bis 2026.
+
 ## Vor dem Öffentlichschalten
 
 1. Repo-Sichtbarkeit auf öffentlich stellen (Entscheidung und Klick beim Herausgeber).

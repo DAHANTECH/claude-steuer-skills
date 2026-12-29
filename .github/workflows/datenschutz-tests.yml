@@ -38,6 +38,12 @@ jobs:
           node-version: '22'
       - name: Apps-Script-Vorlagen
         run: node --test skills/*/vorlagen/*.test.mjs
+      - name: Rechner-App (Tests und Build)
+        working-directory: apps/rechner
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
       - name: Plugin-Dateien lesbar
         run: python -c "import json; [json.load(open(p)) for p in ('.claude-plugin/plugin.json', '.claude-plugin/marketplace.json')]"
       - name: Musterfirma prüfen
