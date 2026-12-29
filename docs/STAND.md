@@ -28,6 +28,28 @@
 - Prüfungen: 462 Python-Tests, 517 Vitest-Tests, Node-Tests, Build, Datenschutz-Sperre 0 Treffer; Sichtprüfung
   aller drei Rechner im Browser ohne Konsolenfehler. Tarifstand 2026; Planjahre 2024 bis 2026.
 
+## 29.12.2026 (Nacht): Tarife 2027 und Bedienung der Rechner-App
+
+- Planjahr 2027 wählbar. Alle Steuer- und Beitragswerte stehen mit Fundstelle in `TARIFE`
+  (`apps/rechner/src/lib/tax/estimate2026.ts`), Recherche 29.12.2026:
+  - Einkommensteuer 2027 nicht amtlich: Einkommensteuerreformgesetz 2027 (BT-Drs. 21/8235, Grundfreibetrag
+    12.564 €) bis 29.12.2026 nicht verabschiedet. Gerechnet mit § 32a EStG ab VZ 2026; die App zeigt das an.
+    Ebenso Kinderfreibetrag/Kindergeld (vom Rechner nicht genutzt). Soli-Freigrenze 20.350 € unverändert.
+  - KV/PV 2027 amtlich: BBG KV 6.375 €/Monat, Bezugsgröße 4.130 € (BGBl. 2026 I Nr. 387), Mindestbemessung
+    1.376,67 €, durchschnittlicher Zusatzbeitrag 2,9 % (BAnz AT 30.10.2026 B5). PV-BBG nach geltendem
+    § 55 Abs. 2 SGB XI 6.075 €, Zuschlag Kinderlose 0,6: Das Pflegeneuordnungsgesetz (BBG wie KV,
+    Zuschlag 0,9) ist beschlossen, bis 29.12.2026 aber nicht verkündet. Nach Verkündung `TARIFE[2027]` anpassen.
+  - GewSt und § 35 EStG unverändert; KSt 15 % bis VZ 2027 (14 % erst ab 2028).
+- Jahresendrechner rechnet das Folgejahr mit dessen Tarif. Fixkostenrechner nutzt für 2027 die Kosten 2026.
+- Fehler behoben: Soli-Freigrenze bei Zusammenveranlagung war 20.350 statt 40.700 €; KV-Höchstbeitrag
+  rundete wegen Gleitkomma einen Cent zu niedrig. Beides auch in FYNESTRA behoben, dort zusätzlich die
+  Splitting-Zone.
+- Bedienung: Seitenmenü links wie FYNESTRA, Hell/Dunkel, „Mit KI-Agent importieren“
+  (`skills/rechner/scripts/agent_import.py`, Datei `daten/rechner/import.json`), feste Schrittleiste im
+  Fixkostenrechner.
+- Prüfungen: Vitest, Python-Tests, Build, Datenschutz-Sperre 0 Treffer; Tarif-Tests mit Handrechnung je Zone
+  (ledig und verheiratet); Codex-Review mit Recheck, Claude-Review des Codex-Baus; Sichtprüfung hell und dunkel.
+
 ## Vor dem Öffentlichschalten
 
 1. Repo-Sichtbarkeit auf öffentlich stellen (Entscheidung und Klick beim Herausgeber).
@@ -39,5 +61,5 @@
 - Belegerkennung aus PDFs ist heuristisch; Unklares bleibt „prüfen“.
 - DATEV-Schnittstelle ist inoffiziell (siehe `HINWEIS.md`); Klickweg als Ausweichweg.
 - Kein Modul für andere Buchhaltungsprogramme; OSS/ZM für Sitz AT nicht abgedeckt.
-- Rechner rechnen mit Tarifstand 2026 (Planjahre 2024 bis 2026); für 2027 müssen die Tarife nachgezogen werden.
-- Bekannter Anzeigefehler in FYNESTRA selbst (Splitting-Zone) ist nur hier behoben.
+- Einkommensteuer 2027 und Pflegereform noch nicht amtlich: nach Verkündung `TARIFE[2027]` nachziehen
+  (der Entwurf bringt eine zusätzliche 47-%-Stufe, dafür braucht die Tarifformel eine weitere Zone).
