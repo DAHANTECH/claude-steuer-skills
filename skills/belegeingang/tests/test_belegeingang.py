@@ -442,6 +442,24 @@ def test_erkenne_unsicheres_bleibt_offen(text, feld):
     assert feld not in s.erkenne(text)
 
 
+@pytest.mark.parametrize('text', [
+    'Summe MwSt 19%: 19,00 €\nRechnungsbetrag: 119,00 €',
+    'Total excl. VAT: 100.00 EUR\nAmount due: 119.00 EUR',
+])
+def test_steuer_und_nettosummen_sind_kein_bruttobetrag(text):
+    assert 'betrag' not in s.erkenne(text)
+
+
+def test_pdf_dependency_error_bleibt_zur_prüfung(monkeypatch):
+    from pypdf.errors import DependencyError
+
+    def unlesbar(*args, **kwargs):
+        raise DependencyError('Erfundener Fehler beim Lesen eines verschlüsselten PDFs')
+
+    monkeypatch.setattr('pypdf.PdfReader', unlesbar)
+    assert s.pdf_metadaten(b'Erfundener PDF-Inhalt') == {}
+
+
 def test_normaler_pdf_anhang_wird_sortiert(tmp_path, cfg):
     inhalt = mini_pdf('Fantasiewerk GmbH\nRechnungsdatum: 14.02.2026\n'
                       'Rechnungsnummer: 123\nNetto: 1037,45 EUR\nGesamt: 1.234,56 EUR')

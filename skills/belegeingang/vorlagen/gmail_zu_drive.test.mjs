@@ -3,6 +3,8 @@ import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+// Feste Mailzeit eine Stunde in der Vergangenheit: echte Mails liegen nie in der Zukunft des Laufs.
+const MAIL_ZEIT = Date.now() - 3600000;
 
 const quelle = readFileSync(new URL('./gmail_zu_drive.gs', import.meta.url), 'utf8');
 const cfg = {
@@ -58,7 +60,7 @@ function umgebung(ausführen = false) {
     getName: () => name, getContentType: () => 'application/pdf', copyBlob: () => ({name}),
   }));
   const nachricht = {
-    getId: () => 'erfundene-nachricht', getDate: () => new Date(),
+    getId: () => 'erfundene-nachricht', getDate: () => new Date(MAIL_ZEIT),
     getFrom: () => 'post@lieferant.example', getSubject: () => 'Beleg',
     getAttachments: () => anhänge,
   };

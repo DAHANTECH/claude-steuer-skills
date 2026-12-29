@@ -56,7 +56,9 @@ def erkenne(text):
             kandidaten['nummer'].add(nummer[1])
         # Netto-/Zwischensummen und Restzahlungen sind kein Bruttobetrag.
         if (re.search(r'\b(?:Gesamt(?:betrag|summe)?|Summe|Total|Grand total|Bruttobetrag)\b', zeile, re.I)
-                and not re.search(r'netto|net\b|subtotal|sub.total|zwischen|rest|remaining', zeile, re.I)):
+                and not re.search(r'netto|net\b|subtotal|sub.total|zwischen|rest|remaining', zeile, re.I)
+                and (not re.search(r'mwst|ust\b|umsatzsteuer|steuer|vat|tax|excl|exkl|ohne|zzgl', zeile, re.I)
+                     or re.search(r'inkl|incl|brutto', zeile, re.I))):
             summen.append(zeile)
     for zeile in summen:
         treffer = list(re.finditer(
@@ -85,11 +87,10 @@ def erkenne(text):
 def pdf_metadaten(inhalt):
     """Unlesbare oder verschlüsselte PDFs bleiben zur Prüfung im Eingang."""
     from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
     try:
         pdf = PdfReader(BytesIO(inhalt))
         return erkenne('\n'.join(seite.extract_text() or '' for seite in pdf.pages))
-    except (PyPdfError, ValueError, TypeError, KeyError):
+    except Exception:
         return {}
 
 
