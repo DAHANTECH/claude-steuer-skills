@@ -21,6 +21,8 @@ skills/<modul>/
 - **Firmenbezug nur aus dem Profil.** Programme lesen das Profil über `scripts/profil.py`
   (`lade`, `lade_musterfirma`, `prüfe`). Nie Firmennamen, Konten, Steuernummern, Mail-Adressen,
   Drive-IDs oder Pfade fest im Code.
+- **Speicherorte:** Profil über `profil.profil_pfad()`, Belege, Exporte und Zustände nur unter
+  `profil.daten_pfad(...)`. Programme nehmen `--profil` als Argument, Standard `profil_pfad()`.
 - **Kernfelder** (person, firma, steuer, verkauf, systeme, werkzeuge, empfehlungen) liest ein Modul
   nur. Eigene Einstellungen gehören in `module.<modul>`.
 - **Gemeinsame Dateien nicht ändern:** `profil/`, `scripts/`, `README.md`, `CLAUDE.md`, `docs/PLAN.md`,

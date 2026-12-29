@@ -15,6 +15,7 @@ Module (siehe docs/MODULE.md) erweitern das Profil ohne gemeinsame Dateien:
 """
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -30,6 +31,16 @@ SKILLS = ROOT / 'skills'
 KAPITALGESELLSCHAFTEN = {'gmbh', 'ug', 'gmbh_co_kg', 'at_gmbh'}
 EU = {'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT',
       'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'}
+
+
+def profil_pfad():
+    """Profil des Nutzers: STEUER_SKILLS_PROFIL, sonst profil/profil.yaml im Repo."""
+    return Path(os.environ.get('STEUER_SKILLS_PROFIL') or STANDARD).expanduser()
+
+
+def daten_pfad(*teile):
+    """Arbeitsordner für Belege, Exporte und Zustände: STEUER_SKILLS_DATEN, sonst data/ im Repo."""
+    return Path(os.environ.get('STEUER_SKILLS_DATEN') or ROOT / 'data').expanduser().joinpath(*teile)
 
 
 def lade(pfad):
@@ -126,7 +137,7 @@ def main(argv):
     if len(argv) > 1 and argv[1] == '--musterfirma':
         profil, pfad = lade_musterfirma(), MUSTERFIRMA
     else:
-        pfad = Path(argv[1]) if len(argv) > 1 else STANDARD
+        pfad = Path(argv[1]) if len(argv) > 1 else profil_pfad()
         if not pfad.exists():
             print(f'{pfad}: nicht gefunden. Erst das Einrichtungsgespräch führen.', file=sys.stderr)
             return 1
