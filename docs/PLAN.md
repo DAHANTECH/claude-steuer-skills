@@ -17,6 +17,7 @@ Sperrliste des Herausgebers null Treffer.
 |---|---|
 | Wo veröffentlichen | GitHub-Konto DAHANTECH, neues Repo ohne alte Historie |
 | Lizenz | MIT, dazu [HINWEIS.md](../HINWEIS.md) |
+| Auslieferung | Claude-Code-Plugin `steuer-skills` im Marketplace `dahantech` (dieses Repo); Nutzerdaten in `~/Steuer-Skills/` |
 | Steuergestaltung | rein, als Empfehlungsmodus; der Nutzer entscheidet über die Umsetzung |
 | Vermögensschutz | rein, soweit er für andere Nutzer verallgemeinerbar ist |
 | DATEV-Schnittstelle | Anleitung rein: Claude ermittelt Endpunkte, Version und Kennungen aus der eigenen Sitzung des Nutzers; keine Kennungen im Repo |
@@ -41,16 +42,16 @@ Jeder Schritt endet mit grüner Prüfung (`leak_check.py` mit Sperrliste, `pytes
 
 1. **Gerüst, Profil, Datenschutz** (erledigt 29.12.2026): README, Lizenz, Hinweis, Profil-Schema,
    Musterfirma, Prüfskript, Commit-Hook, CI.
-2. **Belegeingang:** Apps Script Gmail → Drive, GitHub-Workflow zum Sortieren und Umbenennen,
+2. **Belegeingang** (erledigt 29.12.2026): Apps Script Gmail → Drive, GitHub-Workflow zum Sortieren und Umbenennen,
    DATEV-Upload-Mail. Alles aus dem Profil, Zugangsdaten nur als Secrets des Nutzers.
    Fertig, wenn ein Testlauf mit Musterbelegen in einem Test-Drive-Ordner sortiert und benennt.
-3. **Steuerpaket DE mit Excel:** Generator und Vorsteuer-Regeln aus dem Profil, Musterbelege als
+3. **Steuerpaket DE mit Excel** (erledigt 29.12.2026): Generator und Vorsteuer-Regeln aus dem Profil, Musterbelege als
    Testdaten. Fertig, wenn das Paket der Musterfirma mit festen Sollwerten übereinstimmt.
-4. **DATEV:** Zuordnung, Monatsabschluss, Belegdaten-Nachtrag und die Anleitung, wie Claude die
+4. **DATEV** (erledigt 29.12.2026): Zuordnung, Monatsabschluss, Belegdaten-Nachtrag und die Anleitung, wie Claude die
    Schnittstelle aus der eigenen Sitzung ermittelt; Klickweg als Ausweichweg.
-5. **Abgaben und Empfehlungen:** Umsatzsteuer-Voranmeldung, ELSTER, OSS, Zusammenfassende
+5. **Abgaben und Empfehlungen** (erledigt 29.12.2026): Umsatzsteuer-Voranmeldung, ELSTER, OSS, Zusammenfassende
    Meldung, Österreich, Driversnote, Steuergestaltung, Vermögensschutz.
-6. **Einrichtungsgespräch und Abnahme:** `setup`-Skill, der das Profil im Gespräch füllt und
+6. **Einrichtungsgespräch und Abnahme** (erledigt 29.12.2026): Skill `einrichtung`, der das Profil im Gespräch füllt und
    Module einschaltet; Abnahme durch einen frischen Claude mit der Musterfirma; danach öffentlich.
 
 ## Datenschutz
