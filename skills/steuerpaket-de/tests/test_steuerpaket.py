@@ -130,6 +130,23 @@ def test_ist_versteuerung_teilzahlung_und_alte_rechnung(fall):
     assert kz['66'] == Decimal('22.20')  # Eingangsseite nicht nach Zahlung verschieben.
 
 
+@pytest.mark.parametrize('versteuerung,steuerdatum,zahlungsdatum', [
+    ('ist', '2026-10-10', '2026-11-25'),
+    ('soll', '2026-11-01', '2026-12-25'),
+])
+def test_unvollständiger_export_stoppt_vor_dem_schreiben(fall, versteuerung, steuerdatum, zahlungsdatum):
+    p, tmp, _ = fall
+    p['steuer']['versteuerung'] = versteuerung
+    a = p['module']['steuerpaket-de']['belegangaben']['A1']
+    a['steuerdatum'] = steuerdatum
+    a['zahlungen'][0]['datum'] = zahlungsdatum
+    export = '\n'.join(zeile for zeile in DATEN.splitlines() if not zeile.startswith('A1;'))
+    (tmp / 'export.txt').write_text(export, encoding='utf-8-sig')
+    with pytest.raises(ValueError, match='Export unvollständig: A1'):
+        steuerpaket.erzeuge(p, '2026-11', tmp / 'kein-ergebnis')
+    assert not (tmp / 'kein-ergebnis').exists()
+
+
 def test_quartal_über_monatsgrenzen(fall):
     p, tmp, _ = fall
     p['steuer']['ustva_turnus'] = 'vierteljährlich'
@@ -153,7 +170,10 @@ def test_kleinunternehmer_rc_schuld_ohne_vorsteuer(fall):
     p['steuer']['dauerfristverlängerung'] = False
     p['verkauf']['oss'] = False
     # Nur Eingänge: Umsatzsteuer des Lieferanten bleibt Aufwand, nie eigene Vorsteuer.
-    result = steuerpaket.berechne(p, [b for b in belege if b.typ == 'Rechnungseingang'], '2026-11')
+    belege = [b for b in belege if b.typ == 'Rechnungseingang']
+    a = p['module']['steuerpaket-de']['belegangaben']
+    p['module']['steuerpaket-de']['belegangaben'] = {b.id: a[b.id] for b in belege}
+    result = steuerpaket.berechne(p, belege, '2026-11')
     kz = result[0]
     # Kz66 und 67 = 0; Kz47 19 + Kz85 9,50 bleiben geschuldet => Kz83 28,50.
     assert kz['66'] == 0 and kz['67'] == 0 and kz['83'] == Decimal('28.50')
@@ -169,6 +189,7 @@ def test_kleinunternehmer_ausgang_steuerfrei(fall):
     from dataclasses import replace
     b = replace(belege[0], steuersatz=Decimal(0))
     p['module']['steuerpaket-de']['belegangaben']['A1']['ausgangssatz'] = '0'
+    p['module']['steuerpaket-de']['belegangaben'] = {'A1': p['module']['steuerpaket-de']['belegangaben']['A1']}
     kz = steuerpaket.berechne(p, [b], '2026-11')[0]
     # 1190,59 vollständig steuerfreier Umsatz => Kz48 1190; Kz81/Kz83 0.
     assert kz['48'] == 1190 and kz['81'] == 0 and kz['83'] == 0
@@ -178,6 +199,8 @@ def test_rundung_erst_nach_summe_und_negative_gutschrift(fall):
     from dataclasses import replace
     p, _, belege = fall
     zwei = [replace(b, brutto=Decimal('1.18'), steuersatz=Decimal(19)) for b in belege[:2]]
+    a = p['module']['steuerpaket-de']['belegangaben']
+    p['module']['steuerpaket-de']['belegangaben'] = {b.id: a[b.id] for b in zwei}
     for b in zwei:
         p['module']['steuerpaket-de']['belegangaben'][b.id].update(ausgangssatz='19', zahlungen=[])
     # Je 1,18 - 0,19 = 0,99; 1,98 insgesamt => 1 Euro, nicht 0+0.
@@ -186,6 +209,7 @@ def test_rundung_erst_nach_summe_und_negative_gutschrift(fall):
     assert belegexport.cent(Decimal('0.005')) == Decimal('0.01')
     assert belegexport.cent(Decimal('-0.005')) == Decimal('-0.01')
     g = replace(zwei[0], brutto=Decimal('-1.18'), art='G')
+    p['module']['steuerpaket-de']['belegangaben'] = {g.id: a[g.id]}
     # -0,99 netto => Centanteil weggelassen = 0, mit ausdrücklichem Prüfhinweis.
     assert steuerpaket.berechne(p, [g], '2026-11')[0]['81'] == 0
 

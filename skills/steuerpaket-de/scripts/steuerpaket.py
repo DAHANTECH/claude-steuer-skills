@@ -91,9 +91,15 @@ def berechne(p, belege, zeitraum):
             re.compile(regel['muster'])
         except re.error as fehler:
             raise ValueError(f'Ungültiges Regelmuster: {fehler}') from fehler
-    fehlen = {b.id for b in belege} - modul['belegangaben'].keys()
+    export_ids = {b.id for b in belege}
+    fehlen = export_ids - modul['belegangaben'].keys()
     if fehlen:
         raise ValueError('Geprüfte belegangaben fehlen für: ' + ', '.join(sorted(fehlen)))
+    for beleg_id in sorted(modul['belegangaben'].keys() - export_ids):
+        a = modul['belegangaben'][beleg_id]
+        if (start <= date.fromisoformat(a['steuerdatum']) <= ende
+                or any(start <= date.fromisoformat(z['datum']) <= ende for z in a['zahlungen'])):
+            raise ValueError('Export unvollständig: ' + beleg_id)
     kz = {k: NULL for k in FUNDSTELLEN}
     zeilen = []
     einnahmen, ausgaben = NULL, NULL
