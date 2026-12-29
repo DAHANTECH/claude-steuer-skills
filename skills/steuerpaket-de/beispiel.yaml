@@ -1,0 +1,69 @@
+# Inhalt für module.steuerpaket-de. Das Profilwerkzeug hängt diesen Abschnitt selbst ein.
+turnus: monatlich
+belegexport: datev/belegexport.csv
+vorsteuer_ausnahmen: []
+belegangaben: {}
+
+# Regeln erst nach Rechnungsprüfung aktivieren; erste passende Regel gewinnt.
+# Keine Pauschalregel für alle Rechnungen eines internationalen Anbieters!
+# vorsteuer_ausnahmen:
+#   - feld: text
+#     muster: '\bEU-Abo ohne Umsatzsteuer\b'
+#     satz: reverse-charge
+#     rc_fall: eu-dienstleistung
+#     rc_satz: '19'
+#     begründung: Betriebliche sonstige Leistung eines EU-Anbieters, Leistungsort DE.
+#     fundstelle: § 3a Abs. 2, § 13b Abs. 1 und 5 UStG
+#   - feld: text
+#     muster: '\bDrittland-Abo ohne Umsatzsteuer\b'
+#     satz: reverse-charge
+#     rc_fall: drittland-dienstleistung
+#     rc_satz: '19'
+#     begründung: Betriebliche sonstige Leistung eines Drittlandsanbieters, Leistungsort DE.
+#     fundstelle: § 3a Abs. 2, § 13b Abs. 2 Nr. 1 und Abs. 5 UStG
+#   - feld: text
+#     muster: '\bVersicherungsbeitrag\b'
+#     satz: '0'
+#     begründung: Versicherungsleistung ohne Umsatzsteuerausweis.
+#     fundstelle: § 4 Nr. 10 UStG
+#   - feld: text
+#     muster: '\bKontoführungsgebühr ohne USt\b'
+#     satz: '0'
+#     begründung: Steuerfreie Bankleistung, keine Option zur Umsatzsteuer laut Beleg.
+#     fundstelle: § 4 Nr. 8, § 9 UStG
+#   - feld: text
+#     muster: '\bPorto steuerfrei\b'
+#     satz: '0'
+#     begründung: Begünstigte Postuniversaldienstleistung laut Rechnung, nicht jedes Porto.
+#     fundstelle: § 4 Nr. 11b UStG
+#   - feld: text
+#     muster: '\bBuch gedruckt\b'
+#     satz: '7'
+#     begründung: Begünstigtes Buch laut Rechnung.
+#     fundstelle: § 12 Abs. 2 Nr. 1 UStG mit Anlage 2 Nr. 49
+#   - feld: text
+#     muster: '\bprivater Einkauf\b'
+#     satz: privat
+#     begründung: Ausschließlich privat verwendet.
+#     fundstelle: § 12 Nr. 1 EStG
+#   - feld: partner
+#     muster: '^Beispielbetrieb Kleinunternehmer$'
+#     satz: '0'
+#     begründung: Lieferant weist wegen Kleinunternehmerregelung keine Umsatzsteuer aus.
+#     fundstelle: § 19 Abs. 1 UStG
+
+# Beleg-ID aus dem Export als Schlüssel. Beträge sind Dezimalstrings mit Punkt.
+# steuerdatum ist der geprüfte Zeitpunkt der steuerlichen Berücksichtigung, siehe SKILL.md.
+# belegangaben:
+#   BEISPIEL-A:
+#     steuerdatum: '2026-11-15'
+#     begründung: Inlandsleistung im November ausgeführt; Rechnung und Zahlung geprüft.
+#     ausgangsart: inland
+#     ausgangssatz: '19'
+#     zahlungen:
+#       - datum: '2026-11-20'
+#         betrag: '119.00'
+#   BEISPIEL-E:
+#     steuerdatum: '2026-11-18'
+#     begründung: Leistung ausgeführt und ordnungsgemäße Rechnung seit diesem Tag vorhanden.
+#     zahlungen: []  # Nachweislich noch unbezahlt; nicht gleichbedeutend mit unbekannt.
