@@ -12,6 +12,8 @@ import profil
 
 FELDER = {'jahr', 'gewinn_vorjahr', 'gewinn_bisher', 'familienstand', 'zusammenveranlagung',
           'kinder', 'kirchensteuer', 'bundesland', 'gewerbesteuer_hebesatz', 'fixkosten_firma', 'fixkosten_privat'}
+# Gleiche Grenzen wie PLANJAHRE in apps/rechner/src/lib/tax/estimate2026.ts.
+PLANJAHR_MIN, PLANJAHR_MAX = 2024, 2027
 PERSON = {'familienstand', 'zusammenveranlagung', 'kinder', 'kirchensteuer', 'bundesland'}
 
 
@@ -22,8 +24,8 @@ def prüfen(daten):
     for k in ('jahr', 'gewinn_vorjahr', 'gewinn_bisher', 'kinder', 'gewerbesteuer_hebesatz'):
         if k in daten and (isinstance(daten[k], bool) or not isinstance(daten[k], (int, float)) or not math.isfinite(daten[k])):
             raise ValueError(f'Ungültige Zahl: {k}')
-    if 'jahr' in daten and daten['jahr'] not in (2024, 2025, 2026):
-        raise ValueError('Unterstützte Planjahre: 2024 bis 2026, Tarifstand 2026')
+    if 'jahr' in daten and daten['jahr'] not in range(PLANJAHR_MIN, PLANJAHR_MAX + 1):
+        raise ValueError(f'Unterstützte Planjahre: {PLANJAHR_MIN} bis {PLANJAHR_MAX}')
     if 'kinder' in daten and (daten['kinder'] < 0 or int(daten['kinder']) != daten['kinder']):
         raise ValueError('Ungültige Kinderzahl')
     if daten.get('gewerbesteuer_hebesatz', 0) < 0:
@@ -66,7 +68,7 @@ def sammeln(firmenprofil, steuerpaket):
             if not treffer:
                 raise ValueError('Steuerpaket-Übergabe ohne eindeutigen Zeitraum')
             jahr = int(treffer[1])
-            if 2024 <= jahr <= 2026:
+            if PLANJAHR_MIN <= jahr <= PLANJAHR_MAX:
                 ergebnis['jahr'] = max(ergebnis.get('jahr', jahr), jahr)
     # Nur ausdrücklich bezeichnete Rechner-Übergaben liefern Gewinn- und Kostenangaben.
     for datei in sorted(Path(steuerpaket).rglob('rechner-uebergabe.json')) if Path(steuerpaket).exists() else []:

@@ -19,7 +19,7 @@ describe('Agent-Import abrufen', () => {
     expect(await ladeAgentImport()).toEqual({ jahr: 2026, kinder: 0 })
     expect(setItem).not.toHaveBeenCalled()
   })
-  it.each([{ unbekannt: 1 }, { kinder: 'zwei' }, { jahr: 2027 }, { kirchensteuer: true }])('prüft mit den vorhandenen Vorbelegungsregeln: %j', async data => {
+  it.each([{ unbekannt: 1 }, { kinder: 'zwei' }, { jahr: 2028 }, { kirchensteuer: true }])('prüft mit den vorhandenen Vorbelegungsregeln: %j', async data => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(data))))
     await expect(ladeAgentImport()).rejects.toThrow()
   })

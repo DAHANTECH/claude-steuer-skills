@@ -12,10 +12,14 @@ import { Topbar } from './app/layout/Topbar'
 import { AgentImportDialog } from './app/layout/AgentImportDialog'
 import { ThemeProvider } from './app/providers/ThemeProvider'
 import { ladeAgentImport } from './lib/agentImport'
+import { setzeTarifjahr } from './lib/tax/estimate2026'
 import './styles/globals.css'
 const query = new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}})
 function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:string;agentAngebot:Vorbelegung|null}) {
   const [message,setMessage] = useState(hinweis)
+  const jahr = useAppStore(s => s.selectedYear)
+  // Alle Rechner rechnen mit dem Tarif des Planjahres; vor dem Rendern der Seiten setzen.
+  const tarif = setzeTarifjahr(jahr)
   const [agentImport, setAgentImport] = useState(agentAngebot)
   const [agentOpen, setAgentOpen] = useState(false)
   async function reloadAgent() {
@@ -45,7 +49,7 @@ function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:s
           importDaten(data); location.reload()
         } catch (err) {setMessage(err instanceof Error ? err.message : 'Import fehlgeschlagen')}
       }} />} footer={<footer style={{padding:24,borderTop:'1px solid var(--color-border)'}}>Keine Steuerberatung. Lizenz AGPL-3.0, Quelltext: <a href="https://github.com/DAHANTECH/claude-steuer-skills">github.com/DAHANTECH/claude-steuer-skills</a></footer>}>
-      <p style={{marginBottom:16,color:'var(--color-text-secondary)'}}>Schätzung für Deutschland, Tarifstand 2026. Planjahre sind Szenarien; für Österreich nicht geeignet. Fehlende Angaben bitte eintragen. Speicherung nur in diesem Browser.</p>
+      <p style={{marginBottom:16,color:'var(--color-text-secondary)'}}>Schätzung für Deutschland. {tarif.hinweis} Planjahre sind Szenarien; für Österreich nicht geeignet. Fehlende Angaben bitte eintragen. Speicherung nur in diesem Browser.</p>
       {agentOpen && <AgentImportDialog onClose={() => setAgentOpen(false)} reload={reloadAgent}>{agentHinweis}</AgentImportDialog>}
       {!agentOpen && agentHinweis}
       {message && <p role="alert">{message}</p>}
@@ -53,7 +57,7 @@ function App({angebot,hinweis,agentAngebot}: {angebot:Vorbelegung|null;hinweis:s
         if (!window.confirm('Vorbelegte Felder und enthaltene Kostenlisten übernehmen? Bestehende Werte dieser Felder werden ersetzt.')) return
         try {vorbelegen(angebot);location.reload()} catch(e){setMessage(String(e))}
       }}>Vorbelegung übernehmen</button></p>}
-      <Routes><Route path="/jahresende" element={<Jahresende/>}/><Route path="/rechtsform" element={<Rechtsform/>}/><Route path="/fixkosten" element={<Fixkosten/>}/><Route path="*" element={<Navigate to="/jahresende" replace/>}/></Routes>
+      <Routes key={jahr}><Route path="/jahresende" element={<Jahresende/>}/><Route path="/rechtsform" element={<Rechtsform/>}/><Route path="/fixkosten" element={<Fixkosten/>}/><Route path="*" element={<Navigate to="/jahresende" replace/>}/></Routes>
   </AppShell>
 }
 async function start() {

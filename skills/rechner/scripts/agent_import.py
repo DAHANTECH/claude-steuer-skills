@@ -8,7 +8,8 @@ from pathlib import Path
 import sys
 import tempfile
 
-PLANJAHRE = (2024, 2026)
+# Gleiche Grenzen wie PLANJAHRE in apps/rechner/src/lib/tax/estimate2026.ts.
+PLANJAHRE = (2024, 2027)
 FELDER = {
     'jahr', 'gewinn_vorjahr', 'gewinn_bisher', 'familienstand',
     'zusammenveranlagung', 'kinder', 'kirchensteuer', 'bundesland',

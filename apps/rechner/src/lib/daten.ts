@@ -2,6 +2,7 @@ import { PREFIX, lesen } from './storage'
 import { DEFAULT_SETTING, leereIst } from './api/client'
 import { grundwerte } from '../pages/jahresendrechner/hilfen'
 import { DEFAULT_KERN_INPUT } from '../pages/calculator/kernView'
+import { PLANJAHR_MAX, PLANJAHR_MIN } from './tax/estimate2026'
 export interface Kosten { name: string; betrag: number; turnus: 'monatlich' | 'vierteljährlich' | 'jährlich' | 'einmalig'; vorsteuer: boolean }
 export interface Vorbelegung {
   jahr?: number; gewinn_vorjahr?: number; gewinn_bisher?: number; familienstand?: string; zusammenveranlagung?: boolean;
@@ -24,7 +25,7 @@ export function prüfeVorbelegung(v: unknown): Vorbelegung {
   for (const key of ['jahr','gewinn_vorjahr','gewinn_bisher','kinder','gewerbesteuer_hebesatz']) {
     if (key in v && (typeof v[key] !== 'number' || !Number.isFinite(v[key]))) throw new Error('Zahl erwartet: ' + key)
   }
-  if (v.jahr !== undefined && (!Number.isInteger(v.jahr) || Number(v.jahr) < 2024 || Number(v.jahr) > 2026)) throw new Error('Unterstützte Planjahre: 2024 bis 2026. Tarifstand: 2026.')
+  if (v.jahr !== undefined && (!Number.isInteger(v.jahr) || Number(v.jahr) < PLANJAHR_MIN || Number(v.jahr) > PLANJAHR_MAX)) throw new Error(`Unterstützte Planjahre: ${PLANJAHR_MIN} bis ${PLANJAHR_MAX}.`)
   if (v.kinder !== undefined && (!Number.isInteger(v.kinder) || Number(v.kinder) < 0)) throw new Error('Ungültige Kinderzahl')
   if (v.gewerbesteuer_hebesatz !== undefined && Number(v.gewerbesteuer_hebesatz) < 0) throw new Error('Ungültiger Hebesatz')
   for (const key of ['zusammenveranlagung','kirchensteuer']) if (key in v && typeof v[key] !== 'boolean') throw new Error('Wahrheitswert erwartet: ' + key)
@@ -42,6 +43,8 @@ export function prüfeVorbelegung(v: unknown): Vorbelegung {
 export function hatDaten(): boolean { return Object.keys(localStorage).some(k => k.startsWith(PREFIX) && ![PREFIX+'theme',PREFIX+'accent'].includes(k)) }
 export function vorbelegen(raw: unknown): void {
   const v = prüfeVorbelegung(raw), jahr = v.jahr ?? 2026
+  // Der Fixkostenrechner führt Monatswerte nur bis 2026; für spätere Planjahre ist 2026 die Kostenbasis.
+  const kostenjahr = String(Math.min(jahr, 2026)).slice(2)
   const data = lesen<Record<string, unknown>>('daten', {})
   const ki = v.kirchensteuer === undefined ? undefined : !v.kirchensteuer ? 0 : ['Bayern','Baden-Württemberg'].includes(v.bundesland ?? '') ? 8 : 9
   const kern = { ...DEFAULT_KERN_INPUT, ...lesen('kern', {}) }
@@ -64,7 +67,7 @@ export function vorbelegen(raw: unknown): void {
     data[path] = { items:v[field]!.map((c,position) => {
       const monthly = c.betrag / ((c.turnus === 'jährlich' || c.turnus === 'einmalig') ? 12 : c.turnus === 'vierteljährlich' ? 3 : 1)
       return { id:crypto.randomUUID(), name:c.name, position, active:true, created_at:new Date().toISOString(), updated_at:null,
-        ...(firm ? { category:'', m24:0,m25:0,m26:0,['m'+String(jahr).slice(2)]:monthly, once:c.turnus === 'einmalig', vst:c.vorsteuer, ctrl:'nice', mkey:'', freq_override:c.turnus === 'einmalig' ? 'once' : c.turnus === 'jährlich' ? 'jahr' : 'mon' } : { amt:c.turnus === 'einmalig' ? 0 : monthly }),
+        ...(firm ? { category:'', m24:0,m25:0,m26:0,['m'+kostenjahr]:monthly, once:c.turnus === 'einmalig', vst:c.vorsteuer, ctrl:'nice', mkey:'', freq_override:c.turnus === 'einmalig' ? 'once' : c.turnus === 'jährlich' ? 'jahr' : 'mon' } : { amt:c.turnus === 'einmalig' ? 0 : monthly }),
         turnus:c.turnus, betrag:c.betrag, vorsteuer:c.vorsteuer }
     }) }
   }
@@ -72,7 +75,7 @@ export function vorbelegen(raw: unknown): void {
   const values = exportDaten().werte
   values[PREFIX+'daten'] = JSON.stringify(data); values[PREFIX+'kern'] = JSON.stringify(kern)
   values[PREFIX+'vorbelegung'] = JSON.stringify(v)
-  values[PREFIX+'steuer-rechner.breakeven.year'] = JSON.stringify(String(jahr).slice(2))
+  values[PREFIX+'steuer-rechner.breakeven.year'] = JSON.stringify(kostenjahr)
   values[PREFIX+'steuer-rechner-app-state'] = JSON.stringify({state:{selectedYear:jahr},version:0})
   importDaten({format:'steuer-rechner',version:1,werte:values})
 }

@@ -66,7 +66,7 @@ Die bestätigte Übernahme ersetzt nur enthaltene Felder und die enthaltenen Kos
 
 | Feld | Bedeutung |
 |---|---|
-| `jahr` | Planjahr 2024, 2025 oder 2026; ohne Angabe Modelljahr 2026 |
+| `jahr` | Planjahr 2024 bis 2027; ohne Angabe Modelljahr 2026 |
 | `gewinn_vorjahr` | Belegter Vorjahresgewinn; als Referenz gespeichert, keine automatische Hochrechnung |
 | `gewinn_bisher` | Belegter Gewinn bisher; Jahresend-Grundlage und Finanzrechner-Eingabe, kein Jahresergebnis |
 | `familienstand` | Profilwert, beispielsweise `ledig` oder `verheiratet` |
@@ -134,7 +134,10 @@ bereitgestellten `rechner-uebergabe.json`. Mehrere Dateien dürfen sich nicht wi
 
 Keine Steuerberatung. Modellstand 2026 aus der übernommenen Implementierung, keine neue fachliche Freigabe.
 Der Jahresendrechner verwendet das ursprüngliche Einzelveranlagungsmodell ohne Kirchensteuer und Kinderfreibetragsprüfung.
-Für Splitting und Kirchensteuer den Finanzrechner benutzen. Folgejahre sind Szenarien mit konstantem Tarifstand.
+Für Splitting und Kirchensteuer den Finanzrechner benutzen. Jedes Jahr rechnet mit seinem Tarif (`TARIFE`);
+für 2027 ist die Einkommensteuer noch nicht amtlich (Einkommensteuerreformgesetz 2027 bis 29.12.2026 nicht
+verabschiedet), daher Werte 2026; Kranken- und Pflegeversicherung mit den amtlichen Werten 2027. Die App zeigt das an.
+Für Planjahr 2027 übernimmt der Fixkostenrechner die Monatswerte 2026 als Kostenbasis.
 Der Rechtsformvergleich ersetzt keine Gründungs-/Umwandlungsberatung und keine vollständige Sozialversicherungsprüfung.
 Die Übernahme von Zahlungsterminen, Bilanz/AfA, IAB und Sonderabschreibung muss fachlich geprüft werden.
 
@@ -144,8 +147,8 @@ als Betriebsausgabe. Bankanalyse berücksichtigt maximal 8.000 Bewegungen und 40
 
 ## Fundstellen
 
-Modellstand: 2026, Übernahme dokumentiert am 29.12.2026. Tarifkonstanten und Rundungen stehen in
-`apps/rechner/src/lib/tax/estimate2026.ts`. Rechtsstand vor einer Entscheidung erneut prüfen:
+Tarifstände 2026 und 2027, recherchiert am 29.12.2026. Alle Werte stehen mit Fundstelle in `TARIFE` in
+`apps/rechner/src/lib/tax/estimate2026.ts`; ein neues Jahr bekommt dort einen eigenen Eintrag. Rechtsstand vor einer Entscheidung erneut prüfen:
 
 - Einkommensteuer/Splitting: § 32a EStG; Gewerbesteueranrechnung: § 35 EStG.
 - Gewerbesteuer: §§ 11 und 16 GewStG, kommunaler Hebesatz individuell.
@@ -154,6 +157,8 @@ Modellstand: 2026, Übernahme dokumentiert am 29.12.2026. Tarifkonstanten und Ru
 - Zahlungstag bei EÜR: § 4 Abs. 3 und § 11 EStG; Zehntagesregel im Einzelfall prüfen.
 - Investitionsabzugsbetrag/Sonderabschreibung: § 7g EStG; Abschreibung/GWG: §§ 7 und 6 Abs. 2 EStG.
 - Vorsteuer: § 15 UStG. Kirchensteuer: jeweiliges Landesrecht, persönlichen Satz prüfen.
+- Kranken- und Pflegeversicherung: §§ 240, 241, 243 SGB V, § 55 SGB XI; Rechengrößen 2027: BGBl. 2026 I Nr. 387;
+  durchschnittlicher Zusatzbeitrag 2027: BAnz AT 30.10.2026 B5.
 
 ## Herkunft und Lizenz
 
