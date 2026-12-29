@@ -74,7 +74,9 @@ def smtp_sender():
     return senden
 
 
-def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None):
+def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None, ab=None):
+    if ab is not None and not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", ab):
+        raise ValueError("--ab muss ein Monat im Format JJJJ-MM sein.")
     adresse = cfg.get('datev_upload_adresse')
     if not adresse:
         return [{'status': 'DATEV-Upload nicht eingerichtet'}]
@@ -90,6 +92,8 @@ def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None):
                 continue
             # Nur echte Monatsordner, keine beliebigen Dateien im Ablagestamm.
             if not re.fullmatch(re.escape(cfg['monatsablage']) + r'/\d{4}-(0[1-9]|1[0-2])', b.ordner):
+                continue
+            if ab is not None and b.ordner.rsplit('/', 1)[1] < ab:
                 continue
             if ausgeschlossen(b.meta, cfg) or any(
                     m.casefold() in b.name.casefold() for m in cfg['gmail']['ausgeschlossene_anhang_muster']):
@@ -117,12 +121,14 @@ def upload(ablage, cfg, ausführen=False, status_pfad=None, sende=None):
 
 
 def main():
-    args = argumente(__doc__).parse_args()
+    parser = argumente(__doc__)
+    parser.add_argument("--ab", metavar="JJJJ-MM", help="Nur ab diesem Ablagemonat senden (einschließlich).")
+    args = parser.parse_args()
     try:
         cfg = einstellungen(lade(args.profil))
         # DATEV liest Drive immer nur; Ausführungsrecht gilt allein für SMTP und Status.
         plan = upload(ablage_aus_profil(cfg) if cfg.get('datev_upload_adresse') else None,
-                      cfg, args.ausführen)
+                      cfg, args.ausführen, ab=args.ab)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return 2 if any(p['status'].startswith('prüfen') for p in plan) else 0
     except Exception:

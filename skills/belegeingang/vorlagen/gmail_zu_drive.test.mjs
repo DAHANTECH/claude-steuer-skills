@@ -66,7 +66,11 @@ function umgebung(ausführen = false) {
     DRIVE_WURZEL_ID: 'erfundene-wurzel', 'AUSFÜHREN': ausführen ? 'ja' : 'nein'};
   const globals = {
     console: {log() {}},
-    PropertiesService: {getScriptProperties: () => ({getProperty: k => properties[k]})},
+    PropertiesService: {getScriptProperties: () => ({
+      getProperty: k => properties[k], getProperties: () => ({...properties}),
+      setProperty: (k, v) => {properties[k] = v;},
+      deleteProperty: k => {delete properties[k];},
+    })},
     LockService: {getScriptLock: () => ({waitLock() {zustand.sperren++;}, releaseLock() {zustand.sperren--;}})},
     Utilities: {DigestAlgorithm: {SHA_256: 'sha256'}, computeDigest: (_, text) =>
       [...createHash('sha256').update(text).digest()]},
@@ -136,4 +140,18 @@ test('Drive-Suche liest alle Seiten', () => {
   }}}});
   assert.equal(c.driveListe('name = \'Muster\'').length, 2);
   assert.deepEqual(tokens, [undefined, 'weiter']);
+});
+
+test('Gelöschte Anhänge bleiben gemerkt, begrenzt und im Probelauf unverändert', () => {
+  const {c, zustand, properties} = umgebung(true);
+  for (let i = 0; i < 400; i++) properties['verarbeitet_' + i] = String(i);
+  assert.equal(c.gmailZuDrive(), 2);
+  assert.equal(Object.keys(properties).filter(k => k.startsWith('verarbeitet_')).length, 400);
+  zustand.dateien = []; // Auch endgültig gelöschte Dateien sind nicht mehr auffindbar.
+  assert.equal(c.gmailZuDrive(), 0);
+  assert.equal(zustand.schreiben, 2);
+  properties['AUSFÜHREN'] = 'nein';
+  const vorher = JSON.stringify(properties);
+  assert.equal(c.gmailZuDrive(), 0);
+  assert.equal(JSON.stringify(properties), vorher);
 });

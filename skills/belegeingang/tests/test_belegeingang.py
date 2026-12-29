@@ -279,7 +279,7 @@ def test_workflow_temporäre_pfade_ohne_runner_im_job_env(tmp_path):
     }
 
 
-def test_workflow_prüfbedarf_warnt_aber_echte_fehler_bleiben_rot():
+def test_workflow_prüfbedarf_und_fehler_melden_monitorfehler():
     w = yaml.safe_load((MODUL / 'vorlagen/belegeingang-sync.yml').read_text())
     schritt = next(schritt for schritt in w['jobs']['sortieren']['steps']
                    if schritt.get('name') == 'Sortieren')
@@ -290,8 +290,21 @@ def test_workflow_prüfbedarf_warnt_aber_echte_fehler_bleiben_rot():
             env={'EREIGNIS': 'schedule', 'AUSFUEHREN': 'false', 'AUTOMATIK': ''},
             capture_output=True, text=True,
         )
-        assert lauf.returncode == (0 if code == 2 else code), lauf.stderr
+        assert lauf.returncode == code, lauf.stderr
         assert ('::warning::' in lauf.stdout) == (code == 2)
+        monitor = next(schritt for schritt in w['jobs']['sortieren']['steps']
+                       if schritt.get('name') == 'Optionalen Laufmonitor benachrichtigen')
+        assert monitor['if'] == 'always()'
+        assert monitor['env']['ERGEBNIS'] == '${{ job.status }}'
+        ping = subprocess.run(
+            ['bash', '-e', '-o', 'pipefail', '-c',
+             'curl() { printf "%s\\n" "${@: -1}"; }\n' + monitor['run']],
+            env={'HEALTHCHECKS_URL': 'https://monitor.example.test/ping',
+                 'ERGEBNIS': 'success' if lauf.returncode == 0 else 'failure'},
+            capture_output=True, text=True,
+        )
+        assert ping.returncode == 0, ping.stderr
+        assert ping.stdout.strip() == 'https://monitor.example.test/ping' + ('/fail' if code else '')
 
 
 def test_upload_ohne_adresse_braucht_keinen_zugang(cfg):
@@ -341,3 +354,32 @@ def test_smtp_tls_und_ein_anhang(monkeypatch, port):
         assert namen.index('tls') < namen.index('login') < namen.index('mail')
     else:
         assert ereignisse[0][1]['context'].check_hostname
+
+
+def test_upload_monatsgrenze_schützt_altbestand(tmp_path, cfg, monkeypatch, capsys):
+    ablage = upload_beleg(tmp_path, cfg)
+    alt = tmp_path / cfg['monatsablage'] / '2026-01'
+    alt.mkdir()
+    (alt / 'alt.pdf').write_bytes(b'Erfundener Altbestand')
+    später = tmp_path / cfg['monatsablage'] / '2026-03'
+    später.mkdir()
+    (später / 'neu.tiff').write_bytes(b'Erfundener neuer Beleg')
+    status = tmp_path / 'zustand/gesendet.json'
+    monkeypatch.setattr(u, 'lade', lambda _: {})
+    monkeypatch.setattr(u, 'einstellungen', lambda _: cfg)
+    monkeypatch.setattr(u, 'ablage_aus_profil', lambda _: ablage)
+    monkeypatch.setattr(u, 'daten_pfad', lambda *args: status)
+    gesendet = []
+    monkeypatch.setattr(u, 'smtp_sender', lambda: lambda b, *args: gesendet.append(b.name))
+    for ausführen in (False, True):
+        monkeypatch.setattr(sys, 'argv', ['datev_upload.py', '--ab', '2026-02'] +
+                            (['--ausführen'] if ausführen else []))
+        assert u.main() == 0
+        plan = json.loads(capsys.readouterr().out)
+        assert [p['datei'] for p in plan] == ['muster.pdf', 'neu.tiff']
+        assert status.exists() is ausführen
+        assert gesendet == (['muster.pdf', 'neu.tiff'] if ausführen else [])
+    for ungültig in ('2026-00', '2026-13', '2026-2', 'beliebig'):
+        with pytest.raises(ValueError):
+            u.upload(ablage, cfg, True, status, ab=ungültig)
+    assert gesendet == ['muster.pdf', 'neu.tiff']

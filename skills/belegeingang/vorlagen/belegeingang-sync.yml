@@ -65,9 +65,8 @@ jobs:
             code=$?
             if [[ "$code" -eq 2 ]]; then
               echo '::warning::Belege im Eingang benötigen manuelle Prüfung.'
-            else
-              exit "$code"
             fi
+            exit "$code"
           }
       - name: Optionalen Laufmonitor benachrichtigen
         if: always()

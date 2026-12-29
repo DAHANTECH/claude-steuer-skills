@@ -62,10 +62,19 @@ function zitat(wert) {
   return String(wert).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-function driveListe(query) {
+function merkeVerarbeitet(props, key) {
+  // Einzelne Properties vermeiden die Größenbegrenzung eines JSON-Sammelwerts.
+  props.setProperty('verarbeitet_' + key, String(Date.now()));
+  var alle = props.getProperties();
+  var keys = Object.keys(alle).filter(function (k) { return k.startsWith('verarbeitet_'); });
+  keys.sort(function (a, b) { return Number(alle[a]) - Number(alle[b]); });
+  keys.slice(0, Math.max(0, keys.length - 400)).forEach(function (k) { props.deleteProperty(k); });
+}
+
+function driveListe(query, mitPapierkorb) {
   var alle = [], token;
   do {
-    var result = Drive.Files.list({q: query + ' and trashed = false',
+    var result = Drive.Files.list({q: query + (mitPapierkorb ? '' : ' and trashed = false'),
       fields: 'files(id,name),nextPageToken', pageSize: 1000,
       pageToken: token, supportsAllDrives: true, includeItemsFromAllDrives: true});
     alle = alle.concat(result.files || []);
@@ -101,8 +110,12 @@ function gmailZuDrive() {
             var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
               wurzel + ':' + msg.getId() + ':' + index);
             var key = bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
-            // Bleibt auch nach Umbenennen/Verschieben an der Datei erhalten.
-            if (driveListe("appProperties has { key='belegeingang' and value='" + key + "' }").length) return;
+            if (props.getProperty('verarbeitet_' + key)) return;
+            // Auch bestehende Dateien im Papierkorb merken, bevor sie endgültig verschwinden.
+            if (driveListe("appProperties has { key='belegeingang' and value='" + key + "' }", true).length) {
+              if (ausführen) merkeVerarbeitet(props, key);
+              return;
+            }
             var name = bereinigeName(att.getName());
             if (ausführen) {
               Drive.Files.create({name: name, parents: [ordner[0].id],
@@ -110,6 +123,7 @@ function gmailZuDrive() {
                 description: JSON.stringify({belegeingang: {
                   absender: msg.getFrom(), betreff: msg.getSubject()
                 }})}, att.copyBlob(), {supportsAllDrives: true, fields: 'id'});
+              merkeVerarbeitet(props, key);
             }
             anzahl++;
           });

@@ -9,6 +9,11 @@ description: "Belegeingang einrichten und prüfen: Gmail-Belege nach Drive über
 
 Für einen wiederholbaren Eingang von PDF- und TIFF-Belegen aus Gmail, eine Monatsablage
 nach Belegdatum und den ausdrücklich freigegebenen Versand an DATEV Unternehmen online.
+**Stufe 2 überträgt Anhänge automatisch, erfasst aber keine Belegdaten aus PDFs.**
+Datum, Partner, Betrag und Nummer müssen von Hand geprüft und im Dateinamen oder in den
+Metadaten bereitgestellt werden. Erst dann kann die tägliche Sortierung diese Belege ablegen.
+Fehlende Angaben führen zu einem fehlgeschlagenen Workflow und einem Fehler-Ping an den Laufmonitor.
+
 Upload bedeutet Übermittlung, weder bestätigten DATEV-Eingang noch Buchung oder Abgabe.
 
 Die Skripte laden das Firmenprofil über `scripts/profil.py` im Paket. Alle Einstellungen
@@ -112,7 +117,10 @@ Für beliebige rohe Rechnungs-PDFs bleibt die Metadatenprüfung ein manueller Sc
    `suchzeitraum_tage + puffer_tage`. Nach längerem Ausfall das Fenster vorübergehend vergrößern.
 
 Anhänge bekommen eine stabile Quellenkennung in privaten Drive-Dateieigenschaften. Sie bleibt
-beim Umbenennen und Verschieben erhalten. Ein Abbruch beim zweiten Anhang wiederholt den ersten
+beim Umbenennen und Verschieben erhalten. Zusätzlich merken Script Properties die letzten
+400 übernommenen Quellenkennungen, damit auch endgültig gelöschte Anhänge nicht erneut erscheinen.
+Ältere Kennungen werden verdrängt; bei mehr als 400 Übernahmen im Suchfenster können endgültig
+gelöschte Altanhänge erneut erscheinen. Dateien im Papierkorb werden weiterhin erkannt. Ein Abbruch beim zweiten Anhang wiederholt den ersten
 nicht. Das gleiche Apps-Script-Projekt weiterverwenden: Bei einem neuen Projekt sind private
 Dateieigenschaften möglicherweise nicht sichtbar. Inhalte, die in verschiedenen Nachrichten
 erneut eintreffen, erkennt anschließend die Sortierung als Dubletten.
@@ -137,7 +145,7 @@ erneut eintreffen, erkennt anschließend die Sortierung als Dubletten.
    haben; unter Actions kontrollieren. Bei öffentlichen Repositories kann GitHub Zeitpläne nach
    60 Tagen ohne Repository-Aktivität deaktivieren. Die Vorlage erzeugt keine Heartbeat-Commits.
 6. Optional einen täglichen Monitor mit angemessener Toleranz anlegen und dessen Ping-URL als
-   Secret `HEALTHCHECKS_URL` setzen. Erfolg und Fehler werden gemeldet; auch das vollständige
+   Secret `HEALTHCHECKS_URL` setzen. Erfolg, Fehler und offener Prüfbedarf werden gemeldet; auch das vollständige
    Ausbleiben eines Laufs muss der Monitor alarmieren. Der Ping beweist keinen DATEV-Eingang.
 
 Nur ein schreibender Sortierer je Ablage: Die Workflow-Vorlage verhindert überlappende eigene
@@ -161,6 +169,9 @@ Transaktion für Inhaltsprüfung, Umbenennen und Verschieben.
    Quellcode, Logs und Versionsverwaltung schreiben.
 4. Vor Versand Inhalt und Empfänger prüfen und den Versand freigeben. Alle PDF-/TIFF-Dateien
    der Monatsordner gelten als Versandbestand, auch ältere noch nicht protokollierte Belege.
+   Bei bestehender Ablage mit `--ab JJJJ-MM` den ersten zu versendenden Monat festlegen.
+   Der Filter gilt einschließlich dieses Monats und muss bei späteren Läufen erneut angegeben
+   werden; ältere Belege werden weder versendet noch als gesendet markiert.
    Die lokale `.txt`-Testform wird nie versendet. Ausschlüsse anhand vorhandener Metadaten gelten weiter.
 5. Den Probelauf ausführen. Erst danach ausdrücklich mit `--ausführen` senden.
    Je Beleg wird eine Mail gesendet. Anschließend die DATEV-Quittung und den Eingang im richtigen
