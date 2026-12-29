@@ -1,0 +1,9 @@
+node_modules/
+.vite-cache/
+*.tsbuildinfo
+test-ergebnis.txt
+
+python-ergebnis.txt
+gate-ergebnis.txt
+
+.pytest_cache/

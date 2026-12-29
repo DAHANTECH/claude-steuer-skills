@@ -5,11 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:e2e": "vite --config vite.config.e2e.ts",
     "build": "tsc -b && vite build",
-    "build:demo": "VITE_DEMO=1 vite build",
-    "preview": "vite preview",
-    "test": "vitest"
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.56.2",
@@ -35,5 +32,6 @@
     "typescript": "^5.6.3",
     "vite": "^5.4.10",
     "vitest": "^2.1.4"
-  }
+  },
+  "license": "AGPL-3.0"
 }
