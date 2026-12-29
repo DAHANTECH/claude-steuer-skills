@@ -520,6 +520,27 @@ def test_pdf_ergänzt_nur_fehlendes_und_absender_hat_vorrang(cfg):
     assert s.metadaten('Rechnung.pdf', {'absender': 'post@example.test'}, inhalt=inhalt)['partner'] == 'Fantasiewerk GmbH'
 
 
+
+@pytest.mark.parametrize('zeile', ['Gesamt: 1 234,56 EUR', 'Gesamt: 1\u00a0234,56 €', 'Summe 1\u202f234,56 EUR'])
+def test_leerzeichen_als_tausendertrennung(zeile):
+    assert s.erkenne(zeile)['betrag'] == '1234,56EUR'
+
+
+def test_tabellenkopf_ohne_zahl_blockiert_betrag_nicht():
+    assert s.erkenne('Pos Menge Preis Gesamt\nGesamtbetrag: 119,00 EUR')['betrag'] == '119,00EUR'
+
+
+def test_eigene_firma_und_mailadresse_als_absender_sind_kein_partner():
+    rest = {'datum': '2026-02-14', 'betrag': '10,00EUR', 'nummer': 'R-1'}
+    with pytest.raises(ValueError, match='Partner'):
+        s.metadaten('Rechnung.pdf', {'absender': 'Sonnenfeld  Naturwaren <scan@sonnenfeld.example>', **rest},
+                    eigene_firma='Sonnenfeld Naturwaren')
+    with pytest.raises(ValueError, match='Partner'):
+        s.metadaten('Rechnung.pdf', {'absender': '"rechnung@lieferant.example" <rechnung@lieferant.example>', **rest})
+    assert s.metadaten('Rechnung.pdf', {'absender': 'Lieferwerk <post@lieferwerk.example>', **rest},
+                       eigene_firma='Sonnenfeld Naturwaren')['partner'] == 'Lieferwerk'
+
+
 def test_defektes_pdf_bleibt_zur_prüfung(tmp_path, cfg):
     anlegen(tmp_path, cfg, 'Rechnung.pdf', b'Kein lesbares PDF')
     assert s.sortieren(s.Lokal(tmp_path), cfg)[0]['status'].startswith('prüfen')

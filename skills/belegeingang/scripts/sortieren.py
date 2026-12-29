@@ -61,10 +61,13 @@ def erkenne(text):
                      or re.search(r'inkl|incl|brutto', zeile, re.I))):
             summen.append(zeile)
     for zeile in summen:
+        # Leerzeichen als Tausendertrennung (DIN 5008, auch geschützt oder schmal) vorher entfernen.
+        zeile = re.sub(r'(?<=\d)[ \u00a0\u202f](?=\d{3}(?:[ \u00a0\u202f]\d{3})*[.,]\d{2}\b)', '', zeile)
         treffer = list(re.finditer(
             rf'(?<![\w.,])(?:(?P<vor>{währung})\s*(?P<a>{zahl})|'
             rf'(?P<b>{zahl})\s*(?P<nach>{währung}))(?![\w.,])', zeile, re.I))
-        if not treffer:
+        # Tabellenköpfe wie „Pos Menge Preis Gesamt“ ohne Zahl sind keine Summenzeile.
+        if not treffer and re.search(zahl, zeile):
             kandidaten['betrag'].add(None)
         for m in treffer:
             roh = m['a'] or m['b']
@@ -133,15 +136,20 @@ def metadaten(name, meta, schema='{datum}_{partner}_{betrag}_{nummer}', inhalt=N
         if treffer:
             werte = treffer.groupdict()
     werte.update(meta)
+
+    def eigene(wert):
+        return ' '.join(wert.casefold().split()) == ' '.join(eigene_firma.casefold().split())
+
     if not werte.get('partner'):
         absender, adresse = parseaddr(meta.get('absender', ''))
-        if absender and '@' in adresse:
+        # Weitergeleitete Belege vom eigenen Konto und bloße Mail-Adressen ergeben keinen Partner.
+        if absender and '@' in adresse and '@' not in absender and not eigene(absender):
             werte['partner'] = absender
     if inhalt is not None and Path(name).suffix.lower() == '.pdf' and any(
             not werte.get(k) for k in ('datum', 'betrag', 'nummer', 'partner')):
         for k, v in pdf_metadaten(inhalt).items():
             # Der eigene Firmenkopf kann zum Empfänger gehören; keinen Partner raten.
-            if k == 'partner' and ' '.join(v.casefold().split()) == ' '.join(eigene_firma.casefold().split()):
+            if k == 'partner' and eigene(v):
                 continue
             if not werte.get(k):
                 werte[k] = v
