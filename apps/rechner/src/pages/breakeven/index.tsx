@@ -53,19 +53,32 @@ export default function Page() {
   const [jumpPct, setJumpPct] = usePersistedState('jumpPct', 40, isValidJumpPct)
   // Deep-Link-Anker: der Fixkosten-Bereich in Schritt 1 (ein Klick auf 'Fixkosten Firma/Privat' im
   // Geldfluss scrollt hierher + wählt Bearbeiten-Ansicht + die richtige Seite).
+  const step1Ref = useRef<HTMLDivElement>(null)
   const costSectionRef = useRef<HTMLDivElement>(null)
   const step2Ref = useRef<HTMLDivElement>(null)
   const step3Ref = useRef<HTMLDivElement>(null)
-  // Wizard-Schritte: unabhaengige Toggles (alle Zustaende möglich: beliebige Kombination offen/zu).
+  // Die Schrittleiste verwendet dieselben gespeicherten Zustände wie die Abschnittsköpfe.
   // Default: Schritt 1 offen, Schritt 2 + 3 zu - wie bisher beim Erststart.
   const [step1Open, setStep1Open] = usePersistedState<boolean>('bkStep1Open', true, (v) => typeof v === 'boolean')
   const [step2Open, setStep2Open] = usePersistedState<boolean>('bkStep2Open', false, (v) => typeof v === 'boolean')
   const [step3Open, setStep3Open] = usePersistedState<boolean>('bkStep3Open', false, (v) => typeof v === 'boolean')
+  // Köpfe schalten weiter unabhängig; die Leiste markiert den ersten offenen Schritt und führt exklusiv.
+  const currentStep = step1Open ? 1 : step2Open ? 2 : step3Open ? 3 : null
+  const nextStep = currentStep === null ? 1 : currentStep < 3 ? (currentStep + 1) as 2 | 3 : null
+  const goToStep = (step: 1 | 2 | 3) => {
+    setStep1Open(step === 1)
+    setStep2Open(step === 2)
+    setStep3Open(step === 3)
+    const target = step === 1 ? step1Ref : step === 2 ? step2Ref : step3Ref
+    requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   const openFixkosten = (tab: 'firm' | 'priv') => {
     setCostTab(tab)
     setCostView('edit')
     // Schritt 1 sicher oeffnen (nicht toggeln), dann nach rAF scrollen (costSectionRef existiert nur wenn step1Open).
     setStep1Open(true)
+    setStep2Open(false)
+    setStep3Open(false)
     requestAnimationFrame(() => costSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
   // Umsatz-Treiber (byte-treu calcMode 'ums'): null = Wunsch-getrieben (u3/12), sonst dieser
@@ -119,7 +132,7 @@ export default function Page() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Intro-Einzeiler ersetzt die grosse h2-Ueberschrift */}
             <p style={{ fontSize: 13, lineHeight: 1.5, margin: 0, color: 'var(--color-text-secondary)' }}>
-              Finde heraus, wie viel Umsatz du brauchst - in zwei Schritten.
+              Finde heraus, wie viel Umsatz du brauchst - in drei Schritten.
             </p>
 
             {/* Kopf-Leiste: nur Planjahr + Export (gelten für BEIDE Schritte). Der Standard/Entscheidungs-
@@ -134,8 +147,19 @@ export default function Page() {
             </div>
           </div>
 
+          <nav className="rechner-steps no-print" aria-label="Schritte im Fixkostenrechner">
+            {(['Fixkosten', 'Break-Even, Gehalt & Sparen', 'Tipps & Videos'] as const).map((label, index) => {
+              const step = (index + 1) as 1 | 2 | 3
+              return <button key={step} type="button" aria-current={currentStep === step ? 'step' : undefined}
+                onClick={() => goToStep(step)}>{step}. {label}</button>
+            })}
+            {nextStep && <button type="button" onClick={() => goToStep(nextStep)}>
+              {currentStep === null ? 'Zu' : 'Weiter zu'} Schritt {nextStep} <ArrowRight size={15} aria-hidden />
+            </button>}
+          </nav>
+
           {/* ---- SCHRITT 1: FIXKOSTEN ---- */}
-          <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+          <div ref={step1Ref} className="rechner-step" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
             {/* Schritt-1-Kopf: immer sichtbar, klickbar (Toggle) */}
             <div
               role="button"
@@ -272,11 +296,7 @@ export default function Page() {
                     type="button"
                     aria-label="Schritt 1 schließen und zu Schritt 2 (Break-Even, Gehalt & Sparen) wechseln"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14, padding: '8px 16px', border: 0, borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-500)', color: 'var(--color-cta-fg)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-                    onClick={() => {
-                      setStep1Open(false)
-                      setStep2Open(true)
-                      requestAnimationFrame(() => step2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-                    }}
+                    onClick={() => goToStep(2)}
                   >
                     Weiter zu Schritt 2 - Break-Even, Gehalt &amp; Sparen
                     <ArrowRight size={15} aria-hidden />
@@ -287,7 +307,7 @@ export default function Page() {
           </div>
 
           {/* ---- SCHRITT 2: RECHNER-HERZSTUECK ---- */}
-          <div ref={step2Ref} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+          <div ref={step2Ref} className="rechner-step" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
             {/* Schritt-2-Kopf: immer sichtbar, klickbar (Toggle) */}
             <div
               role="button"
@@ -395,11 +415,7 @@ export default function Page() {
                     type="button"
                     aria-label="Schritt 2 schließen und zu Schritt 3 (Tipps & Videos) wechseln"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 4, padding: '8px 16px', border: 0, borderRadius: 'var(--radius-sm)', background: 'var(--color-primary-500)', color: 'var(--color-cta-fg)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-                    onClick={() => {
-                      setStep2Open(false)
-                      setStep3Open(true)
-                      requestAnimationFrame(() => step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-                    }}
+                    onClick={() => goToStep(3)}
                   >
                     Weiter zu Schritt 3 - Tipps &amp; Videos
                     <ArrowRight size={15} aria-hidden />
@@ -414,7 +430,7 @@ export default function Page() {
               nummerierter Wizard-Schritt - in BEIDEN Ansichten identisch. HebelPanel laedt die Daten
               und rendert das geteilte EmpfehlungUndAnalyse; es liest dieselbe Query (mit optimistischem
               Goal-Cache) -> folgt dem Goal-Slider des Schnell-Rechners live. */}
-          <div ref={step3Ref} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
+          <div ref={step3Ref} className="rechner-step" style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
             <div
               role="button"
               tabIndex={0}

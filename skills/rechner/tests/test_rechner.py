@@ -100,6 +100,25 @@ def test_server_liefert_app_und_vorbelegung_ohne_browser(tmp_path):
             thread.join(timeout=3)
 
 
+def test_server_bindet_nur_loopback_ohne_netzwerk(tmp_path, monkeypatch):
+    """Serverkonfiguration prüfen; HTTP-Antworten prüft der echte Handler unten."""
+    m = modul('start')
+    app = tmp_path / 'app'
+    app.mkdir()
+    (app / 'index.html').write_text('<html>Rechner</html>')
+    bindungen = []
+    aktivierungen = []
+    # Nur die Netzwerkgrenze ersetzen: Der echte Server wird erstellt und geschlossen.
+    monkeypatch.setattr(m.ThreadingHTTPServer, 'server_bind', lambda server: bindungen.append(server.server_address))
+    monkeypatch.setattr(m.ThreadingHTTPServer, 'server_activate', lambda server: aktivierungen.append(server.server_address))
+    with m.server_erstellen(app, tmp_path / 'vorbelegung.json', port=8765) as server:
+        assert server.server_address == ('127.0.0.1', 8765)
+        assert server.allow_reuse_port is False
+        assert bindungen == [('127.0.0.1', 8765)]
+        assert aktivierungen == bindungen
+    assert server.socket.fileno() == -1
+
+
 def test_start_main_oeffnet_nur_auf_wunsch(monkeypatch, capsys):
     m = modul('start')
     geöffnet = []
@@ -164,15 +183,155 @@ def test_http_handler_ohne_netzwerk(tmp_path):
         assert b'404 Not Found' in anfrage(pfad)
     assert b'403 Forbidden' in anfrage('/', 'fremde-seite.invalid')
     assert b'501 Unsupported method' in anfrage('/', method='POST')
+    assert b'Content-Type: application/json' in anfrage('/vorbelegung.json')
+    assert b'Cross-Origin-Resource-Policy: same-origin' in anfrage('/vorbelegung.json')
+    vor.unlink()
+    assert b'404 Not Found' in anfrage('/vorbelegung.json')
 
 
 def test_neuestes_unterstütztes_steuerpaket_jahr(tmp_path):
     m = modul('vorbelegung')
-    for jahr in (2023, 2027, 2025, 2024, 2026):
+    for jahr in (2023, 2028, 2027, 2025, 2024, 2026):
         ordner = tmp_path / str(jahr)
         ordner.mkdir()
         (ordner / 'kennzahlen.json').write_text(json.dumps({'zeitraum': f'{jahr}-Q1'}))
-    assert m.sammeln({}, tmp_path) == {'jahr': 2026}
-    assert m.sammeln({}, tmp_path / '2027') == {}
+    assert m.sammeln({}, tmp_path) == {'jahr': 2027}
+    assert m.sammeln({}, tmp_path / '2027') == {'jahr': 2027}
+    assert m.sammeln({}, tmp_path / '2028') == {}
     assert m.sammeln({}, tmp_path / '2023') == {}
     assert m.sammeln({}, tmp_path / '2025') == {'jahr': 2025}
+
+
+def test_agent_import_schreibt_gültige_eingabe(tmp_path, monkeypatch, capsys):
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    eingabe = tmp_path / 'eingabe.json'
+    daten = {'jahr': 2026, 'gewinn_bisher': -25.5, 'kinder': 0, 'kirchensteuer': False,
+             'fixkosten_firma': [{'name': 'Büro', 'betrag': 12.5, 'turnus': 'jährlich', 'vorsteuer': True}]}
+    eingabe.write_text(json.dumps(daten), encoding='utf-8')
+    assert m.main(['--eingabe', str(eingabe)]) == 0
+    ziel = tmp_path / 'rechner/import.json'
+    assert json.loads(ziel.read_text(encoding='utf-8')) == daten
+    assert str(ziel) in capsys.readouterr().out
+    assert list(ziel.parent.iterdir()) == [ziel]
+
+
+@pytest.mark.parametrize('daten', [
+    {'unbekannt': 1}, {'kinder': 'zwei'}, {'jahr': True}, {'jahr': 2028},
+    {'jahr': 2023}, {'jahr': 2025.5}, {'kinder': -1}, {'kinder': 0.5},
+    {'gewinn_bisher': None}, {'gewinn_bisher': float('nan')},
+    {'gewinn_bisher': float('inf')}, {'gewerbesteuer_hebesatz': -1},
+    {'kirchensteuer': 1}, {'bundesland': 42}, {'familienstand': []},
+    {'zusammenveranlagung': True}, {'kirchensteuer': True},
+    {'fixkosten_privat': {}}, {'fixkosten_firma': [{'name': 'Miete'}]},
+    {'fixkosten_privat': [{'name': 'Miete', 'betrag': -1, 'turnus': 'monatlich', 'vorsteuer': False}]},
+    {'fixkosten_privat': [{'name': 'Miete', 'betrag': True, 'turnus': 'monatlich', 'vorsteuer': False}]},
+    {'__proto__': {}}, [], None,
+])
+def test_agent_import_lehnt_ungültige_eingabe_ab(tmp_path, monkeypatch, capsys, daten):
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    eingabe = tmp_path / 'eingabe.json'
+    eingabe.write_text(json.dumps(daten), encoding='utf-8')
+    assert m.main(['--eingabe', str(eingabe)]) == 1
+    assert 'ABBRUCH:' in capsys.readouterr().err
+    assert not (tmp_path / 'rechner').exists()
+
+
+def test_agent_import_prüfen_schreibt_nichts(tmp_path, monkeypatch):
+    import io
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    monkeypatch.setattr(m.sys, 'stdin', io.StringIO('{"jahr":2024}'))
+    assert m.main(['--prüfen']) == 0
+    assert not list(tmp_path.iterdir())
+
+
+def test_agent_import_sichert_vorhandene_datei(tmp_path, monkeypatch):
+    import io
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    ziel = tmp_path / 'rechner/import.json'
+    ziel.parent.mkdir()
+    original = b'{"kinder":0}\n'
+    ziel.write_bytes(original)
+    monkeypatch.setattr(m.sys, 'stdin', io.StringIO('{"kinder":2}'))
+    assert m.main([]) == 0
+    assert json.loads(ziel.read_text()) == {'kinder': 2}
+    assert ziel.with_name('import.json.bak').read_bytes() == original
+    monkeypatch.setattr(m.sys, 'stdin', io.StringIO('{"kinder":"falsch"}'))
+    assert m.main([]) == 1
+    assert json.loads(ziel.read_text()) == {'kinder': 2}
+    assert ziel.with_name('import.json.bak').read_bytes() == original
+
+
+def test_agent_import_fehlende_datei_und_defektes_json(tmp_path, monkeypatch):
+    import io
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    assert m.main(['--eingabe', str(tmp_path / 'fehlt.json')]) == 1
+    monkeypatch.setattr(m.sys, 'stdin', io.StringIO('{'))
+    assert m.main([]) == 1
+    assert not list(tmp_path.iterdir())
+
+
+def test_agent_import_schreibfehler_erhält_alte_datei(tmp_path, monkeypatch):
+    import io
+    m = modul('agent_import')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    ziel = tmp_path / 'rechner/import.json'
+    ziel.parent.mkdir()
+    ziel.write_text('{"kinder":0}')
+    replace = m.os.replace
+    def ersetzen(quelle, zielpfad):
+        if zielpfad == ziel:
+            raise OSError('Schreiben fehlgeschlagen')
+        replace(quelle, zielpfad)
+    monkeypatch.setattr(m.os, 'replace', ersetzen)
+    monkeypatch.setattr(m.sys, 'stdin', io.StringIO('{"kinder":2}'))
+    assert m.main([]) == 1
+    assert json.loads(ziel.read_text()) == {'kinder': 0}
+    assert sorted(p.name for p in ziel.parent.iterdir()) == ['import.json', 'import.json.bak']
+
+
+def test_server_liefert_agent_import_und_ohne_datei_404(tmp_path, monkeypatch):
+    """Echten HTTP-Handler ohne Netzwerkzugriff mit isolierten Daten prüfen."""
+    import io
+    from types import SimpleNamespace
+    m = modul('start')
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    ziel = tmp_path / 'rechner/import.json'
+    ziel.parent.mkdir()
+
+    def anfrage(host='127.0.0.1:8765', methode='GET'):
+        class Transport:
+            def __init__(self):
+                self.output = io.BytesIO()
+            def makefile(self, *_):
+                return io.BytesIO(f'{methode} /import.json HTTP/1.0\r\nHost: {host}\r\n\r\n'.encode())
+            def sendall(self, daten):
+                self.output.write(daten)
+        verbindung = Transport()
+        m.handler(tmp_path / 'app', tmp_path / 'vorbelegung.json')(
+            verbindung, ('127.0.0.1', 12345), SimpleNamespace(server_port=8765))
+        return verbindung.output.getvalue()
+
+    assert b'404 Not Found' in anfrage()
+    ziel.write_text('{"jahr":2026}')
+    antwort = anfrage()
+    assert b'200 OK' in antwort
+    assert antwort.endswith(b'{"jahr":2026}')
+    assert b'Content-Type: application/json' in antwort
+    assert b'Cache-Control: no-store' in antwort
+    assert b'Cross-Origin-Resource-Policy: same-origin' in antwort
+    assert b'403 Forbidden' in anfrage('fremde-seite.invalid')
+    assert b'501 Unsupported method' in anfrage(methode='POST')
+
+
+def test_planjahre_in_python_und_app_gleich():
+    import re
+    ts = (Path(__file__).resolve().parents[3] / 'apps/rechner/src/lib/tax/estimate2026.ts').read_text(encoding='utf-8')
+    jahre = [int(j) for j in re.search(r'export const PLANJAHRE = \[([^\]]+)\]', ts)[1].split(',')]
+    assert modul('agent_import').PLANJAHRE == (min(jahre), max(jahre))
+    v = modul('vorbelegung')
+    assert (v.PLANJAHR_MIN, v.PLANJAHR_MAX) == (min(jahre), max(jahre))

@@ -32,6 +32,8 @@ def handler(app, vorbelegung):
             route = unquote(urlsplit(self.path).path)
             if route == '/vorbelegung.json':
                 datei = vorbelegung
+            elif route == '/import.json':
+                datei = daten_pfad('rechner', 'import.json')
             else:
                 relative = 'index.html' if route == '/' else route.lstrip('/')
                 datei = (app / relative).resolve()
