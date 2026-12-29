@@ -62,7 +62,7 @@ export function vorbelegen(raw: unknown): void {
   for (const [field,path,firm] of [['fixkosten_firma','/breakeven/firm-costs',true],['fixkosten_privat','/breakeven/priv-costs',false]] as const) {
     if (!v[field]) continue
     data[path] = { items:v[field]!.map((c,position) => {
-      const monthly = c.betrag / (c.turnus === 'jährlich' ? 12 : c.turnus === 'vierteljährlich' ? 3 : 1)
+      const monthly = c.betrag / ((c.turnus === 'jährlich' || c.turnus === 'einmalig') ? 12 : c.turnus === 'vierteljährlich' ? 3 : 1)
       return { id:crypto.randomUUID(), name:c.name, position, active:true, created_at:new Date().toISOString(), updated_at:null,
         ...(firm ? { category:'', m24:0,m25:0,m26:0,['m'+String(jahr).slice(2)]:monthly, once:c.turnus === 'einmalig', vst:c.vorsteuer, ctrl:'nice', mkey:'', freq_override:c.turnus === 'einmalig' ? 'once' : c.turnus === 'jährlich' ? 'jahr' : 'mon' } : { amt:c.turnus === 'einmalig' ? 0 : monthly }),
         turnus:c.turnus, betrag:c.betrag, vorsteuer:c.vorsteuer }
@@ -108,7 +108,7 @@ export function importDaten(raw: unknown): void {
           for (const field of ['name','label','category']) if (field in row && typeof row[field] !== 'string') throw new Error('Ungültige Bezeichnung')
           for (const field of ['active','once','vst']) if (field in row && typeof row[field] !== 'boolean') throw new Error('Ungültiger Schalter')
           if (row.freq_override !== undefined && !['','mon','jahr','once'].includes(String(row.freq_override))) throw new Error('Ungültiger Rhythmus')
-          if (row.month_amounts !== undefined && (!objekt(row.month_amounts) || Object.entries(row.month_amounts).some(([y,a]) => !['24','25','26'].includes(y) || !Array.isArray(a) || a.length > 12 || a.some(n => typeof n !== 'number' || n < 0)))) throw new Error('Ungültige Monatsreihe')
+          if (row.month_amounts !== undefined && (!objekt(row.month_amounts) || Object.entries(row.month_amounts).some(([y,a]) => !/^\d{2}$/.test(y) || !Array.isArray(a) || a.length > 12 || a.some(n => typeof n !== 'number' || n < 0)))) throw new Error('Ungültige Monatsreihe')
         }
       }
       if (k.endsWith('/ist')) {

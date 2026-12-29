@@ -291,7 +291,7 @@ function AddFirmRow({ year }: { year: YearKey }) {
     <tr>
       <td style={{ padding: 2 }} />
       <td style={{ padding: 2 }}>
-        <input style={cell} value={name} placeholder="+ Firmen-Posten (z.B. OpenAI)" disabled={add.isPending}
+        <input style={cell} value={name} placeholder="+ Firmen-Posten (z. B. Software-Abo)" disabled={add.isPending}
           onChange={(e) => setName(e.target.value)} onKeyDown={onEnter} />
       </td>
       <td style={{ padding: 2 }}>

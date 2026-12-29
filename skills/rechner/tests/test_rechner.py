@@ -159,3 +159,15 @@ def test_http_handler_ohne_netzwerk(tmp_path):
         assert b'404 Not Found' in anfrage(pfad)
     assert b'403 Forbidden' in anfrage('/', 'fremde-seite.invalid')
     assert b'501 Unsupported method' in anfrage('/', method='POST')
+
+
+def test_neuestes_unterstütztes_steuerpaket_jahr(tmp_path):
+    m = modul('vorbelegung')
+    for jahr in (2023, 2027, 2025, 2024, 2026):
+        ordner = tmp_path / str(jahr)
+        ordner.mkdir()
+        (ordner / 'kennzahlen.json').write_text(json.dumps({'zeitraum': f'{jahr}-Q1'}))
+    assert m.sammeln({}, tmp_path) == {'jahr': 2026}
+    assert m.sammeln({}, tmp_path / '2027') == {}
+    assert m.sammeln({}, tmp_path / '2023') == {}
+    assert m.sammeln({}, tmp_path / '2025') == {'jahr': 2025}

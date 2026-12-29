@@ -568,7 +568,7 @@ export default function KernRechner() {
                     type="text" inputMode="numeric"
                     data-testid="kern-in-gewinn"
                     value={groupDE(effGewinn)}
-                    placeholder="105.000"
+                    placeholder="96.000"
                     disabled={umsatzAktiv}
                     onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, ''); set('gewinn', d ? parseInt(d, 10) : 0) }}
                     className="rounded-md px-2.5 py-1.5 tabular-nums outline-none text-sm"
@@ -585,7 +585,7 @@ export default function KernRechner() {
                     type="text" inputMode="numeric"
                     data-testid="kern-in-monatsgewinn"
                     value={groupDE(monatsgewinn)}
-                    placeholder="8.750"
+                    placeholder="8.000"
                     disabled={umsatzAktiv}
                     onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, ''); set('gewinn', (d ? parseInt(d, 10) : 0) * 12) }}
                     className="rounded-md px-2.5 py-1.5 tabular-nums outline-none text-sm"

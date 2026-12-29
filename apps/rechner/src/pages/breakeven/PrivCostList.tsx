@@ -203,7 +203,7 @@ function AddPrivRow() {
       <td style={{ padding: 2 }} />
       <td style={{ padding: 2 }} />
       <td style={{ padding: 2 }}>
-        <input style={cell} value={draft.name} placeholder="+ Privaten Posten hinzufügen (z.B. 'Auto - Wäsche' für die Auto-Gruppe)" disabled={add.isPending}
+        <input style={cell} value={draft.name} placeholder="+ Privaten Posten hinzufügen (z. B. Versicherung)" disabled={add.isPending}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })} onKeyDown={onEnter} />
       </td>
       <td style={{ padding: 2 }}>

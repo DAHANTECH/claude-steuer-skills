@@ -11,7 +11,7 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     set => ({
-      selectedYear: isDemo ? 2026 : new Date().getFullYear(),
+      selectedYear: isDemo ? 2026 : Math.min(2026, Math.max(2024, new Date().getFullYear())),
       setYear: (year: number) => set({ selectedYear: year }),
     }),
     { name: 'steuer-rechner-app-state', storage: createJSONStorage(() => appStorage) }

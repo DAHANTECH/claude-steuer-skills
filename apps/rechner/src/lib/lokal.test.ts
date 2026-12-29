@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { firmYearSum } from './breakeven/engine'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { apiClient, lokal } from './api/client'
 import { PREFIX, appStorage } from './storage'
@@ -103,4 +105,50 @@ it('erkennt Bank-CSV auch mit Vorspann und verhindert falsche Wiederkehr bei ung
   const b=bankAnalyse('Kontobewegungen\nBuchungstag;Empfänger;Verwendungszweck;Betrag\n31.02.2026;Software;Abo;-37,00\n01.03.2026;Software;Abo;-37,00') as BankAnalysis
   expect(b.kind).toBe('bank');expect(b.groups[0].type).toBe('einmalig')
   expect(b.months_covered).toBe(1)
+})
+
+it('verteilt einmalige Firmenkosten auf zwölf Monate ohne den Jahresbetrag zu vervielfachen', () => {
+  vorbelegen({jahr:2026,fixkosten_firma:[{name:'Ausstattung',betrag:2400,turnus:'einmalig',vorsteuer:false}]})
+  const {items}=lokal('GET','/breakeven/firm-costs') as {items:FirmCost[]}
+  expect(items[0]).toMatchObject({m26:200,once:true,freq_override:'once'})
+  expect(firmYearSum(items,'26') * 12).toBe(2400)
+})
+it('begrenzt das anfängliche Planjahr auf die angebotenen Jahre', async () => {
+  vi.useFakeTimers()
+  try {
+    for (const [jahr,erwartet] of [[2023,2024],[2025,2025],[2026,2026],[2027,2026]]) {
+      vi.setSystemTime(new Date(jahr,0,1))
+      vi.resetModules()
+      const {useAppStore}=await import('../app/store/appStore')
+      expect(useAppStore.getState().selectedYear).toBe(erwartet)
+    }
+  } finally { vi.useRealTimers() }
+})
+it('erhält Bankmonatsreihen außerhalb der Planjahre bei Export, Import und Vorbelegung', () => {
+  const analyse=bankAnalyse('Buchungsdatum;Empfänger;Verwendungszweck;Betrag\n01.01.2023;Versicherung;Beitrag;-40,00\n01.01.2027;Versicherung;Beitrag;-40,00') as BankAnalysis
+  const gruppe=analyse.groups.find(g=>g.name==='Versicherung')!
+  expect(gruppe.month_amounts).toEqual({'23':[40],'27':[40]})
+  for (const art of ['firm','priv']) {
+    lokal('POST',`/breakeven/${art}-costs/import/commit`,{target_year:'26',rows:[{name:gruppe.name,amount:gruppe.amount_monthly,month_amounts:gruppe.month_amounts}]})
+  }
+  const exportiert=exportDaten()
+  importDaten(exportiert)
+  expect(exportDaten()).toEqual(exportiert)
+  vorbelegen({kinder:0})
+  for (const art of ['firm','priv']) {
+    expect(lokal('GET',`/breakeven/${art}-costs`)).toMatchObject({items:[{month_amounts:{'23':[40],'27':[40]}}]})
+  }
+  const ungültig=exportDaten()
+  const daten=JSON.parse(ungültig.werte[PREFIX+'daten'])
+  daten['/breakeven/firm-costs'].items[0].month_amounts={'2027':[40]}
+  ungültig.werte[PREFIX+'daten']=JSON.stringify(daten)
+  expect(()=>importDaten(ungültig)).toThrow('Ungültige Monatsreihe')
+})
+it('verwendet neutrale neue Platzhalter für Kosten und Gewinn', () => {
+  const quelle=(pfad:string)=>readFileSync(new URL(pfad,import.meta.url),'utf-8')
+  expect(quelle('../pages/breakeven/FirmCostList.tsx')).toContain('placeholder="+ Firmen-Posten (z. B. Software-Abo)"')
+  expect(quelle('../pages/breakeven/PrivCostList.tsx')).toContain('placeholder="+ Privaten Posten hinzufügen (z. B. Versicherung)"')
+  const kern=quelle('../pages/calculator/KernRechner.tsx')
+  expect(kern).toContain('placeholder="96.000"')
+  expect(kern).toContain('placeholder="8.000"')
 })

@@ -66,9 +66,8 @@ def sammeln(firmenprofil, steuerpaket):
             if not treffer:
                 raise ValueError('Steuerpaket-Übergabe ohne eindeutigen Zeitraum')
             jahr = int(treffer[1])
-            if 'jahr' in ergebnis and ergebnis['jahr'] != jahr:
-                raise ValueError('Mehrere Steuerpaket-Jahre vorhanden; Übergaben bitte abgleichen.')
-            ergebnis['jahr'] = jahr
+            if 2024 <= jahr <= 2026:
+                ergebnis['jahr'] = max(ergebnis.get('jahr', jahr), jahr)
     # Nur ausdrücklich bezeichnete Rechner-Übergaben liefern Gewinn- und Kostenangaben.
     for datei in sorted(Path(steuerpaket).rglob('rechner-uebergabe.json')) if Path(steuerpaket).exists() else []:
         daten = prüfen(json.loads(datei.read_text(encoding='utf-8')))
