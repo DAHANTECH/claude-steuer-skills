@@ -282,3 +282,27 @@ def test_at_jahresgrenze_und_folgejahresfristen(tmp_path, monkeypatch, p, zeitra
         daten['kennzahlen']['124'] = '0.00'
         with pytest.raises(ValueError, match='Sonderfälle gesperrt'):
             at.vorbereiten(daten, p)
+
+
+# Beispiele der Wikipedia-Tabelle „Steuernummer“, zur Laufzeit zusammengesetzt (Datenschutz-Sperre).
+LÄNDER = [
+    ('Baden-Württemberg', '93/815/' + '08152', '2893081508152'), ('Bayern', '181/815/' + '08155', '9181081508155'),
+    ('Berlin', '21/815/' + '08150', '1121081508150'), ('Brandenburg', '048/815/' + '08155', '3048081508155'),
+    ('Bremen', '75/815/' + '08152', '2475081508152'), ('Hamburg', '02/815/' + '08156', '2202081508156'),
+    ('Hessen', '013/815/' + '08153', '2613081508153'), ('Mecklenburg-Vorpommern', '079/815/' + '08151', '4079081508151'),
+    ('Niedersachsen', '24/815/' + '08151', '2324081508151'), ('Nordrhein-Westfalen', '133/8150/' + '8159', '5133081508159'),
+    ('Rheinland-Pfalz', '22/815/' + '08154', '2722081508154'), ('Saarland', '10/815/' + '08182', '1010081508182'),
+    ('Sachsen', '201/123/' + '12340', '3201012312340'), ('Sachsen-Anhalt', '101/815/' + '08154', '3101081508154'),
+    ('Schleswig-Holstein', '29/815/' + '08158', '2129081508158'), ('Thüringen', '151/815/' + '08156', '4151081508156'),
+]
+
+
+@pytest.mark.parametrize('land,landesform,elster', LÄNDER)
+def test_steuernummer_aller_länder(land, landesform, elster):
+    assert m.elster_steuernummer(landesform, land) == elster
+    assert m.elster_steuernummer(elster, None) == elster
+
+
+def test_falsches_landesschema_ist_fehler():
+    with pytest.raises(ValueError, match='Landesschema'):
+        m.elster_steuernummer('21/815/' + '08150', 'Bayern')

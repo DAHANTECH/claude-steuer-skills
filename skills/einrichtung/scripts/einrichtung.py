@@ -149,7 +149,7 @@ def main(argv=None):
     if 'fahrtenbuch' in module_für(profil) and not fahrtenbuch_unterstützt(profil):
         print('OFFEN: fahrtenbuch rechnet nur deutsche Pkw aus Driversnote; Aufzeichnung und Fahrzeugart '
               'zuerst mit dem Nutzer klären, keinen Pkw eintragen, wenn es keiner ist.')
-    print('Eingeschaltete Module (Auswahl, keine Ausführungsfreigabe):')
+    print('Passende Module für dieses Profil (Empfehlung, nichts wird eingeschaltet oder ausgeführt):')
     for name, grund in module_für(profil).items():
         beschreibung, schritt = MODULE[name]
         print(f'- {name}: {beschreibung} Grund: {grund}')

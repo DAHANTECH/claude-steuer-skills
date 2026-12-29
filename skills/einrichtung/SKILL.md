@@ -37,7 +37,9 @@ Windows per `[Environment]::SetEnvironmentVariable(..., 'User')`), danach Claude
 Vorhandenes Profil zuerst lesen und nur besprochene Felder ändern; vor Änderungen eine Sicherung
 `profil.yaml.bak` anlegen. Keine echte Profilkopie im Chat ausgeben.
 
-Python-Umgebung einmalig anlegen (Python 3.12 oder neuer):
+**`python` meint in allen Skills dieses Pakets den Interpreter dieser Umgebung**, nicht den des Systems.
+Gibt es schon eine Umgebung mit den Paketen aus `requirements.txt`, diese verwenden. Sonst einmalig anlegen
+(Python 3.12 oder neuer):
 
 ```bash
 mkdir -p ~/Steuer-Skills/daten
@@ -49,6 +51,11 @@ Unter Windows `~/Steuer-Skills/.venv/Scripts/python.exe`. In allen Skills dieses
 `python` diesen Interpreter.
 
 ### 2. Gespräch in sieben Blöcken führen
+
+Der Fragenkatalog `fragen.yaml` in diesem Ordner nennt je Feld Frage, Erklärung, Bedingung und die
+Zuordnung der Antwort zum Schemawert (z.B. „Privatauto, auch betrieblich“ → `privatfahrzeug_betrieblich_genutzt`).
+Die erfundene Musterfirma `${CLAUDE_PLUGIN_ROOT}/profil/musterfirma.yaml` zeigt ein vollständiges Profil.
+Profil und Modulabschnitte mit dem Datei-Schreibwerkzeug von Claude als YAML schreiben, nicht per Shell.
 
 [fragen.yaml](fragen.yaml) enthält Feldpfad, Frage, Erklärung, Bedingung und gegebenenfalls
 erlaubte Schemawerte. Kernschema ist `${CLAUDE_PLUGIN_ROOT}/profil/profil.schema.json`.
@@ -180,3 +187,9 @@ Kapitalgesellschaften auf [§ 189 Abs. 1 UGB](https://www.ris.bka.gv.at/NormDoku
 Amtliche Quellen am 29.12.2026 abgeglichen; Rechtsform, konkrete Haftungsstruktur und betroffenen
 Zeitraum vor Anwendung prüfen. Weitergehende Steuerregeln und aktuelle Fundstellen gehören in
 OSS-, ZM-, UStVA- und Länder-Skills, nicht in eine stillschweigende Einrichtungsschätzung.
+
+## Wenn Pflichtangaben fehlen
+
+Kennt der Nutzer eine Pflichtangabe eines Moduls nicht (z.B. Fahrzeugkennung, Bundesland des Finanzamts), keinen
+Platzhalter eintragen. Den Abschnitt weglassen, den Punkt als offen notieren und dem Nutzer sagen, was er
+nachreichen muss. `einrichtung.py` endet dann mit Exit 1; das ist in diesem Fall das richtige Ergebnis.

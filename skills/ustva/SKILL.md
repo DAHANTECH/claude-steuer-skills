@@ -24,9 +24,10 @@ Bei fehlenden Eingaben: ABBRUCH mit Grund, keine Ersatzwerte und keine Ausgabeda
 1. Profil über das gemeinsame `scripts/profil.py` einrichten und prüfen. Benötigt werden
    `firma.name`, `finanzamt`, `steuernummer`, vollständige `anschrift`, `rechtsform` und bei
    natürlichen Personen `person.vorname/nachname`. `steuer.ustva_turnus` muss passen.
-2. In `firma.steuernummer` die 13-stellige ELSTER-Form hinterlegen. Nur für Berlin kann
-   `module.ustva.bundesland: Berlin` eine vorhandene Landesnummer umrechnen. Das Bundesland
-   des Finanzamts wird niemals aus dem Wohnsitz geraten. Andere Landesformate zuerst klären.
+2. `firma.steuernummer` so eintragen, wie sie auf Bescheiden steht, und in `module.ustva.bundesland`
+   das Bundesland des zuständigen Finanzamts setzen; das Skript rechnet für alle 16 Länder in die
+   13-stellige ELSTER-Form um. Alternativ direkt die 13-stellige Form eintragen. Das Bundesland des
+   Finanzamts beim Nutzer erfragen, nie aus dem Wohnsitz raten.
 3. `STEUER_SKILLS_PROFIL` auf die eigene Profildatei und `STEUER_SKILLS_DATEN` auf den privaten
    Datenordner setzen, alternativ `--profil` verwenden. Pfade kommen aus `profil_pfad()` und
    `daten_pfad()`, keine privaten Arbeitsordner in Code eintragen.

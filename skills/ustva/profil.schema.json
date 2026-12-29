@@ -4,8 +4,25 @@
   "additionalProperties": false,
   "properties": {
     "bundesland": {
-      "const": "Berlin",
-      "description": "Nur für die belegte Umrechnung einer Berliner Landessteuernummer. Andere Länder: firma.steuernummer bereits in 13-stelliger ELSTER-Form hinterlegen."
+      "enum": [
+        "Baden-Württemberg",
+        "Bayern",
+        "Berlin",
+        "Brandenburg",
+        "Bremen",
+        "Hamburg",
+        "Hessen",
+        "Mecklenburg-Vorpommern",
+        "Niedersachsen",
+        "Nordrhein-Westfalen",
+        "Rheinland-Pfalz",
+        "Saarland",
+        "Sachsen",
+        "Sachsen-Anhalt",
+        "Schleswig-Holstein",
+        "Thüringen"
+      ],
+      "description": "Bundesland des zuständigen Finanzamts. Damit wird die Steuernummer aus dem Landesschema in die 13-stellige ELSTER-Form umgerechnet. Steht in firma.steuernummer schon die 13-stellige Form, ist es nicht nötig."
     }
   }
 }

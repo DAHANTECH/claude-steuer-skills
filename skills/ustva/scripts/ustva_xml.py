@@ -48,14 +48,33 @@ def stammdaten(p):
     adresse = re.fullmatch(r'(.+?)\s+([0-9]+)([a-zA-Z]?)', anschrift['straße'].strip())
     if not adresse:
         raise ValueError('Straße mit eindeutiger Hausnummer erforderlich; Sonderanschrift prüfen')
-    nummer = firma['steuernummer'].strip()
-    if not re.fullmatch(r'[0-9]{4}0[0-9]{8}', nummer):
-        land = p.get('module', {}).get('ustva', {}).get('bundesland')
-        if land != 'Berlin' or not re.fullmatch(r'[0-9]{2}/[0-9]{3}/[0-9]{5}', nummer):
-            raise ValueError('13-stellige ELSTER-Steuernummer erforderlich; Umrechnung nur Berlin')
-        a, b, c = nummer.split('/')
-        nummer = '11' + a + '0' + b + c
-    return firma, adresse.groups(), nummer
+    land = p.get('module', {}).get('ustva', {}).get('bundesland')
+    return firma, adresse.groups(), elster_steuernummer(firma['steuernummer'], land)
+
+
+# Landesschema -> 13-stelliges ELSTER-Format (Bundesschema zur elektronischen Übermittlung).
+# Quelle: Wikipedia „Steuernummer“, Tabelle der Länderschemata, abgerufen 29.12.2026; vor Abgabe prüfen.
+ZWEISTELLIG = {'Baden-Württemberg': '28', 'Berlin': '11', 'Bremen': '24', 'Hamburg': '22',
+               'Niedersachsen': '23', 'Rheinland-Pfalz': '27', 'Saarland': '10', 'Schleswig-Holstein': '21'}
+DREISTELLIG = {'Bayern': '9', 'Brandenburg': '3', 'Mecklenburg-Vorpommern': '4', 'Sachsen': '3',
+               'Sachsen-Anhalt': '3', 'Thüringen': '4'}
+
+
+def elster_steuernummer(nummer, land):
+    nummer = str(nummer).strip().replace(' ', '/')
+    if re.fullmatch(r'[0-9]{4}0[0-9]{8}', nummer):
+        return nummer
+    teile = nummer.split('/')
+    if land in ZWEISTELLIG and re.fullmatch(r'[0-9]{2}/[0-9]{3}/[0-9]{5}', nummer):
+        return ZWEISTELLIG[land] + teile[0] + '0' + teile[1] + teile[2]
+    if land == 'Hessen' and re.fullmatch(r'0[0-9]{2}/[0-9]{3}/[0-9]{5}', nummer):
+        return '26' + teile[0][1:] + '0' + teile[1] + teile[2]
+    if land in DREISTELLIG and re.fullmatch(r'[0-9]{3}/[0-9]{3}/[0-9]{5}', nummer):
+        return DREISTELLIG[land] + teile[0] + '0' + teile[1] + teile[2]
+    if land == 'Nordrhein-Westfalen' and re.fullmatch(r'[0-9]{3}/[0-9]{4}/[0-9]{4}', nummer):
+        return '5' + teile[0] + '0' + teile[1] + teile[2]
+    raise ValueError('Steuernummer passt nicht zum Landesschema von module.ustva.bundesland; '
+                     'alternativ die 13-stellige ELSTER-Form in firma.steuernummer eintragen')
 
 
 def prüfe_kennzahlen(daten, p):
