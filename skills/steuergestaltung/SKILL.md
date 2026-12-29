@@ -143,6 +143,6 @@ Prüfstand **29.12.2026**: Kernnormen in der Kandidatentabelle. Zusätzliche Pr�
 Übernommen: profilbezogene Vorschläge, belegte Zahlen, Eigenprüfung, Zweijahresvergleich und
 Trennung von Stundung und Ersparnis. Weggelassen: private Finanzmodelle, Angehörigenverträge,
 feste persönliche Grenzsteuersätze, App-/API-Abhängigkeiten und lokale Datenpfade.
-Der optionale Rechner `scripts/vorziehen.py` ist bewusst nicht enthalten: Ein Steuerjahr fehlt
-im gemeinsamen Profil. Nur für einen späteren Rechner wäre eine abgestimmte Jahresangabe
-erforderlich; für diesen Empfehlungsablauf keine Änderung an gemeinsamen Dateien nötig.
+Rechnen, ob eine Ausgabe vor dem 31.12. Steuer spart oder nur verschiebt, und den Vergleich
+Einzelunternehmen oder GmbH übernimmt der Skill `rechner` (grafische Rechner im Browser). Für
+konkrete Zahlen dorthin wechseln und das Ergebnis hier als Empfehlung mit Fundstelle einordnen.

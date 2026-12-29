@@ -39,4 +39,5 @@
 - Belegerkennung aus PDFs ist heuristisch; Unklares bleibt „prüfen“.
 - DATEV-Schnittstelle ist inoffiziell (siehe `HINWEIS.md`); Klickweg als Ausweichweg.
 - Kein Modul für andere Buchhaltungsprogramme; OSS/ZM für Sitz AT nicht abgedeckt.
-- Rechner „Ausgabe vor dem 31.12. vorziehen“ ist nicht enthalten (Steuerjahr-Parameter fehlen).
+- Rechner rechnen mit Tarifstand 2026 (Planjahre 2024 bis 2026); für 2027 müssen die Tarife nachgezogen werden.
+- Bekannter Anzeigefehler in FYNESTRA selbst (Splitting-Zone) ist nur hier behoben.
