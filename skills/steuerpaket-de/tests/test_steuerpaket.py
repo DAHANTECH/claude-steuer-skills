@@ -215,8 +215,7 @@ def test_rundung_erst_nach_summe_und_negative_gutschrift(fall):
 
 
 @pytest.mark.parametrize('änderung,erwartet', [
-    (lambda m: m['belegangaben'].pop('E1'), 'belegangaben fehlen'),
-    (lambda m: m['belegangaben']['A1'].pop('zahlungen'), 'Ungültiges Profil'),
+    (lambda m: m['belegangaben']['A1'].update(zahlungen='unbekannt'), 'Ungültiges Profil'),
     (lambda m: m['belegangaben']['A1'].update(steuerdatum='2026-02-30'), 'Ungültiges Profil'),
     (lambda m: m['vorsteuer_ausnahmen'][0].update(muster='['), 'Regelmuster'),
     (lambda m: m['belegangaben']['A1']['zahlungen'][0].update(betrag='-1.00'), 'Zahlungszeichen'),
@@ -313,3 +312,68 @@ def test_rc_braucht_fall_und_satz(fall):
     p, _, _ = fall
     p['module']['steuerpaket-de']['vorsteuer_ausnahmen'][1].pop('rc_fall')
     assert steuerpaket.profilwerkzeug.prüfe(p)[0]
+
+
+@pytest.mark.parametrize('art,betrag,währung,fehler', [
+    ('R', '119,00', '', None),
+    ('', '-119,00', '', None),
+    ('', '119,00', '', 'Belegart'),
+    ('', '0,00', '', 'Belegart'),
+    ('R', '119,00', 'USD', 'Fremdwährung'),
+])
+def test_datev_leere_währung_und_belegart(tmp_path, art, betrag, währung, fehler):
+    datei = tmp_path / 'export.txt'
+    datei.write_text(DATEN.splitlines()[0] + '\n' +
+                    f'T1;{art};Rechnungsausgang;Musterkunde;T-1;10.11.2026;{betrag};{währung};;;19\n',
+                    encoding='utf-8')
+    if fehler:
+        with pytest.raises(ValueError, match=fehler):
+            belegexport.lese(datei)
+    else:
+        b, = belegexport.lese(datei)
+        assert b.art == ('G' if betrag.startswith('-') else 'R')
+        assert b.brutto == Decimal('-119.00' if betrag.startswith('-') else '119.00')
+
+
+@pytest.mark.parametrize('fallart', ['ohne', 'leer', 'teilweise', 'übersteuert', 'ist', 'satz-fehlt'])
+def test_belegangaben_als_optionale_übersteuerung(fall, fallart):
+    p, tmp, _ = fall
+    m = p['module']['steuerpaket-de']
+    m.pop('belegangaben')
+    export = '\n'.join(z for z in DATEN.splitlines()
+                       if z.split(';')[0] in ('Beleg-ID', 'A1', 'A2', 'A3', 'E1'))
+    if fallart == 'leer':
+        m['belegangaben'] = {}
+    if fallart == 'teilweise':
+        m['belegangaben'] = {'A1': {'zahlungen': []}}
+    if fallart == 'übersteuert':
+        m['belegangaben'] = {'A1': {'steuerdatum': '2026-10-10',
+                                   'begründung': 'Leistung im Oktober geprüft'}}
+    if fallart == 'ist':
+        p['steuer']['versteuerung'] = 'ist'
+    if fallart == 'satz-fehlt':
+        export = export.replace('Ware;19', 'Ware;')
+    (tmp / 'export.txt').write_text(export, encoding='utf-8')
+    ziel = tmp / 'ergebnis'
+    if fallart in ('ist', 'satz-fehlt'):
+        with pytest.raises(ValueError, match='Zahlungen unbekannt' if fallart == 'ist' else 'Steuer in %'):
+            steuerpaket.erzeuge(p, '2026-11', ziel)
+        assert not ziel.exists()
+        return
+    excel, _ = steuerpaket.erzeuge(p, '2026-11', ziel)
+    kz = kennzahlen(excel)
+    # Standard: 1000,50 - 100 = 900,50 => Kz81 900; Kz86 200; Kz66 19.
+    # Kz83: 900*19% + 200*7% - 19 = 166. Oktober-Übersteuerung:
+    # A1 entfällt, Kz81 -100; Kz83 -100*19% + 200*7% - 19 = -24.
+    assert (kz['81'], kz['86'], kz['66'], kz['83']) == (
+        Decimal(-100 if fallart == 'übersteuert' else 900), Decimal(200), Decimal(19),
+        Decimal(-24 if fallart == 'übersteuert' else 166))
+    wb = openpyxl.load_workbook(excel, data_only=True)
+    nachweis = wb['Ausgang']['Q2'].value
+    assert ('Leistung im Oktober geprüft' if fallart == 'übersteuert' else 'Rechnungsdatum') in nachweis
+    assert wb['Ausgang']['J2'].value == ('2026-10-10' if fallart == 'übersteuert' else '2026-11-10')
+    assert wb['Ausgang']['K2'].value == (0 if fallart == 'teilweise' else None)
+    assert wb['Eingang-Vorsteuer']['K2'].value is None
+    assert any('PRÜFEN' in str(r[0]) and 'Zahlungen unbekannt' in str(r[0])
+               for r in wb['EÜR'].iter_rows(values_only=True))
+    wb.close()

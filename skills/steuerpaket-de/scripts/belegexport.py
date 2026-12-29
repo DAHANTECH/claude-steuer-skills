@@ -63,17 +63,19 @@ def lese(pfad: Path):
                 if None in roh or any(v is None for v in roh.values()):
                     raise ValueError('Spaltenzahl stimmt nicht mit Kopfzeile überein')
                 r = {k: v.strip() for k, v in roh.items()}
-                for feld in ('Beleg-ID', 'Belegart', 'Belegtyp', 'Geschäftspartner-Name',
-                             'Rechnungs-Nr.', 'Rechnungsdatum', 'Rechnungsbetrag', 'WKZ'):
+                for feld in ('Beleg-ID', 'Belegtyp', 'Geschäftspartner-Name',
+                             'Rechnungs-Nr.', 'Rechnungsdatum', 'Rechnungsbetrag'):
                     if not r[feld]:
                         raise ValueError(f'{feld} fehlt')
                 if r['Belegtyp'] not in ('Rechnungseingang', 'Rechnungsausgang'):
                     raise ValueError('Belegtyp nicht unterstützt; Export auf Rechnungen begrenzen')
+                betrag = cent(dezimal(r['Rechnungsbetrag']))
+                if not r['Belegart'] and betrag < 0:
+                    r['Belegart'] = 'G'
                 if r['Belegart'] not in ('R', 'G'):
                     raise ValueError('Belegart muss R oder G sein')
-                if r['WKZ'].upper() != 'EUR':
+                if (r['WKZ'] or 'EUR').upper() != 'EUR':
                     raise ValueError('Fremdwährung: geprüfte EUR-Umrechnung erforderlich')
-                betrag = cent(dezimal(r['Rechnungsbetrag']))
                 # G und negatives Vorzeichen dürfen eine Gutschrift nicht doppelt umkehren.
                 if r['Belegart'] == 'G':
                     betrag = -abs(betrag)

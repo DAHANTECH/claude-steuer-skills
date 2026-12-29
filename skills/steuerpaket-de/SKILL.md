@@ -39,7 +39,10 @@ bei späteren Integrationen ausschließlich eigene Umgebungsvariablen oder Secre
    Erlaubt sind `'0'`, `'7'`, `'19'`, `reverse-charge`, `privat`.
    Bei Reverse-Charge zusätzlich `rc_fall` und `rc_satz` angeben. EU-Dienstleistungen
    verwenden Kz 46/47, Drittlandsdienstleistungen Kz 84/85; abzugsfähige RC-Vorsteuer Kz 67.
-5. Unter `belegangaben` für **jede Beleg-ID des Exports** die fehlenden Fakten ergänzen:
+5. Unter `belegangaben` optional einzelne Werte je Beleg-ID übersteuern. Ohne Übersteuerung
+   gilt das Rechnungsdatum als Steuerdatum (mit Prüfhinweis im Zeitpunktnachweis), bei
+   Ausgängen `inland` mit dem Satz aus `Steuer in %`. Fehlt dieser Satz, stoppt der Lauf.
+   Grenzüberschreitende Ausgänge ausdrücklich einordnen. Mögliche Ergänzungen:
    - `steuerdatum`: geprüfter Tag der steuerlichen Berücksichtigung, kein frei gewählter
      Buchungstag. Bei Soll-Ausgängen grundsätzlich Leistungsausführung, bei normalen
      Eingängen Zeitpunkt, zu dem Leistung und ordnungsgemäße Rechnung vorliegen.
@@ -61,8 +64,11 @@ bei späteren Integrationen ausschließlich eigene Umgebungsvariablen oder Secre
 
 **Warum Ergänzungen?** Der verwendete DATEV-Export liefert weder sichere Leistungszeitpunkte
 noch tatsächliche Teilzahlungen. Ohne diese Angaben wäre Ist-Versteuerung oder eine EÜR
-auf Basis des Rechnungsdatums eine unbelegte Annahme. Der Lauf bricht bei fehlenden Angaben
-vor dem Schreiben ab. Der Negativlisten-Standard ist ausdrücklich nur eine Rechenannahme;
+auf Basis des Rechnungsdatums eine unbelegte Annahme. Fehlende `zahlungen` gelten als unbekannt:
+bei Ist-Versteuerung Abbruch vor dem Schreiben, bei Soll ein PRÜFEN-Hinweis je Beleg im EÜR-Blatt.
+Unbekannte Zahlungen bleiben in den Belegblättern leer und fehlen in den EÜR-Summen.
+Die Herkunft des Steuerdatums steht in „Zeitpunktnachweis“. Das Rechnungsdatum als Ersatz
+und der Negativlisten-Standard sind ausdrücklich nur Rechenannahmen;
 der tatsächliche Vorsteueranspruch ist anhand der Rechnung und Verwendung zu bestätigen.
 
 ## Ablauf
@@ -76,8 +82,10 @@ der tatsächliche Vorsteueranspruch ist anhand der Rechnung und Verwendung zu be
    Pflichtspalten stehen als Konstante `SPALTEN` in `scripts/belegexport.py`:
    `Beleg-ID`, `Belegart`, `Belegtyp`, `Geschäftspartner-Name`, `Rechnungs-Nr.`,
    `Rechnungsdatum`, `Rechnungsbetrag`, `WKZ`, `Herkunft`, `Buchungstext`, `Steuer in %`.
-   Die letzten drei Felder dürfen leer sein; die Spalten müssen existieren. Zusätzliche
-   DATEV-Spalten werden ignoriert. Belegart `R` oder `G`, Währung ausschließlich EUR.
+   Die letzten drei Felder dürfen leer sein; für Ausgänge ist ein Steuersatz im Export
+   oder als Übersteuerung nötig. Alle Spalten müssen existieren. Zusätzliche DATEV-Spalten
+   werden ignoriert. Leeres `WKZ` gilt als EUR, andere Währungen werden abgewiesen.
+   Belegart `R` oder `G`; leer nur bei negativem Betrag zulässig, dann als `G` behandelt.
 3. Regeln und belegbezogene Fakten prüfen. Fehlende Pflichtfelder, ungültige Daten,
    Fremdwährungen, doppelte IDs oder gleiche Partner-/Rechnungsnummern stoppen den Lauf.
    Keine automatische Dublettenlöschung. Export-Steuersätze dürfen Regeln nicht widersprechen.
@@ -126,7 +134,7 @@ Es gibt keinen extern schreibenden Ablauf. Solche künftigen Erweiterungen müss
 - RC-Regeln sind auf sonstige Leistungen beschränkt; Materialimporte sind kein pauschaler
   RC-Fall. Marken- oder Anbieternamen beweisen keine Behandlung. Kleinunternehmer im
   grenzüberschreitenden Ausgang werden ausdrücklich abgewiesen.
-- Kein Raten bei fehlenden Belegangaben, keine OCR-/Dateinamen-Beträge, keine automatische
+- Nur die beschriebenen Standardwerte bei fehlenden Belegangaben, keine OCR-/Dateinamen-Beträge, keine automatische
   Fremdwährungsumrechnung. Regeln ersetzen keine ordnungsgemäße Rechnung.
 - Centanteile negativer Bemessungsgrundlagen werden zum Nullpunkt entfernt. Die verlinkte
   ELSTER-Hilfe nennt volle Euro, erläutert die Richtung bei negativen Summen aber nicht

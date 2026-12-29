@@ -92,13 +92,11 @@ def berechne(p, belege, zeitraum):
         except re.error as fehler:
             raise ValueError(f'Ungültiges Regelmuster: {fehler}') from fehler
     export_ids = {b.id for b in belege}
-    fehlen = export_ids - modul['belegangaben'].keys()
-    if fehlen:
-        raise ValueError('Geprüfte belegangaben fehlen für: ' + ', '.join(sorted(fehlen)))
-    for beleg_id in sorted(modul['belegangaben'].keys() - export_ids):
-        a = modul['belegangaben'][beleg_id]
-        if (start <= date.fromisoformat(a['steuerdatum']) <= ende
-                or any(start <= date.fromisoformat(z['datum']) <= ende for z in a['zahlungen'])):
+    belegangaben = modul.get('belegangaben', {})
+    for beleg_id in sorted(belegangaben.keys() - export_ids):
+        a = belegangaben[beleg_id]
+        if (('steuerdatum' in a and start <= date.fromisoformat(a['steuerdatum']) <= ende)
+                or any(start <= date.fromisoformat(z['datum']) <= ende for z in a.get('zahlungen', []))):
             raise ValueError('Export unvollständig: ' + beleg_id)
     kz = {k: NULL for k in FUNDSTELLEN}
     zeilen = []
@@ -118,14 +116,27 @@ def berechne(p, belege, zeitraum):
     if p['steuer']['gewinnermittlung'] == 'bilanz':
         hinweise.append('Bilanzprofil: EÜR-Blatt ist nur eine Zahlungsübersicht und keine Gewinnermittlung.')
     for b in belege:
-        a = modul['belegangaben'][b.id]
+        übersteuerung = belegangaben.get(b.id, {})
+        nachweis = ('Profil: steuerdatum; ' + übersteuerung.get('begründung', 'PRÜFEN: Nachweis fehlt')
+                    if 'steuerdatum' in übersteuerung else
+                    'PRÜFEN: Steuerdatum aus DATEV-Rechnungsdatum; steuerlichen Zeitpunkt bestätigen.')
+        a = {'steuerdatum': b.datum.isoformat(), 'begründung': nachweis,
+             'ausgangsart': 'inland', **übersteuerung}
+        if b.typ == 'Rechnungsausgang' and 'ausgangssatz' not in a:
+            if b.steuersatz is None:
+                raise ValueError(f'{b.id}: Steuer in % fehlt; ausgangssatz erforderlich')
+            a['ausgangssatz'] = str(b.steuersatz)
+        if 'zahlungen' not in a:
+            if p['steuer']['versteuerung'] == 'ist':
+                raise ValueError(f'{b.id}: Zahlungen unbekannt; bei Ist-Versteuerung erforderlich')
+            hinweise.append(f'PRÜFEN: {b.id}: Zahlungen unbekannt; in EÜR-Summen nicht enthalten.')
         steuerdatum = date.fromisoformat(a['steuerdatum'])
-        zahlungen = [(date.fromisoformat(z['datum']), Decimal(z['betrag'])) for z in a['zahlungen']]
+        zahlungen = [(date.fromisoformat(z['datum']), Decimal(z['betrag'])) for z in a.get('zahlungen', [])]
         if any(betrag == 0 or (betrag > 0) != (b.brutto > 0) for _, betrag in zahlungen):
             raise ValueError(f'{b.id}: Zahlungszeichen passt nicht zum Rechnungsbetrag')
         if abs(sum((v for _, v in zahlungen), NULL)) > abs(b.brutto):
             raise ValueError(f'{b.id}: Zahlungen übersteigen den Rechnungsbetrag')
-        bezahlt = sum((v for d, v in zahlungen if start <= d <= ende), NULL)
+        bezahlt = sum((v for d, v in zahlungen if start <= d <= ende), NULL) if 'zahlungen' in a else None
         steuerperiode = start <= steuerdatum <= ende
         ist_ausgang = b.typ == 'Rechnungsausgang'
         e = ausgang(b, a, klein) if ist_ausgang else klassifiziere(b, modul['vorsteuer_ausnahmen'], klein)
@@ -140,7 +151,7 @@ def berechne(p, belege, zeitraum):
             elif steuerperiode:
                 basis = e.netto
             kz[e.art] += basis
-            einnahmen += bezahlt
+            einnahmen += bezahlt or NULL
         else:
             if steuerperiode:
                 vorsteuer = e.vorsteuer
@@ -153,9 +164,9 @@ def berechne(p, belege, zeitraum):
                 else:
                     kz['66'] += vorsteuer
             if e.art != 'privat':
-                ausgaben += bezahlt
+                ausgaben += bezahlt or NULL
         # Auch ausgeschlossene und periodenfremde Zeilen bleiben im Prüfprotokoll sichtbar.
-        zeilen.append((b, e, steuerdatum, bezahlt, basis, steuer, vorsteuer, a['begründung']))
+        zeilen.append((b, e, steuerdatum, bezahlt, basis, steuer, vorsteuer, nachweis))
     rohwerte = kz.copy()
     for k in BASEN:
         kz[k] = kz[k].quantize(Decimal('1'), rounding=ROUND_DOWN)
@@ -238,7 +249,7 @@ def erzeuge(p, zeitraum, ziel=None):
         ('Betriebliche Einnahmen inklusive vereinnahmter Umsatzsteuer', einnahmen, '§ 4 Abs. 3, § 11 EStG'),
         ('Betriebliche Ausgaben inklusive bezahlter Umsatzsteuer', ausgaben, '§ 4 Abs. 3, § 11 EStG'),
         ('Belegbezogener Zahlungssaldo, kein endgültiger Gewinn', einnahmen - ausgaben, '§ 4 Abs. 3 EStG'),
-    ])
+    ] + [(h, None, '') for h in hinweise if 'Zahlungen unbekannt' in h])
     blatt(wb, 'Hinweise', ['Prüfhinweis'], [(h,) for h in hinweise])
     md = [f'# Prüfprotokoll {zeitraum}', '', f'Rechtsstand: {STAND}. Nur Vorbereitung.', '',
           *[f'- {h}' for h in hinweise], '',
