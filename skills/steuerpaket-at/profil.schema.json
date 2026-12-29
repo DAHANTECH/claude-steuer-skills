@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "steuernummer": {"type": "string", "pattern": "^[0-9]{9}$", "description": "AT-Steuernummer bei ausländischem Sitz, ohne Trennzeichen"},
+    "finanzamt": {"type": "string", "minLength": 1},
+    "turnus": {"enum": ["monatlich", "vierteljährlich"]}
+  },
+  "dependentRequired": {
+    "steuernummer": ["finanzamt", "turnus"],
+    "finanzamt": ["steuernummer", "turnus"],
+    "turnus": ["steuernummer", "finanzamt"]
+  }
+}
