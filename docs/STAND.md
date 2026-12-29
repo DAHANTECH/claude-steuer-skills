@@ -28,6 +28,17 @@
 - Prüfungen: 462 Python-Tests, 517 Vitest-Tests, Node-Tests, Build, Datenschutz-Sperre 0 Treffer; Sichtprüfung
   aller drei Rechner im Browser ohne Konsolenfehler. Tarifstand 2026; Planjahre 2024 bis 2026.
 
+## 30.12.2026: Dunkelmodus nachgeschärft, nächste Schritte
+
+- Dunkelmodus: gedämpfter Text #9da3a0 (auf allen Flächen mindestens 4,5:1, auch Dialoge und getönte
+  Statuskarten), Rahmen #363b39 (vorher gleich der grauen Fläche, also unsichtbar), Scrim über Token.
+  Gleiches in FYNESTRA. Hellmodus unverändert. Codex-Review: zwei Befunde behoben.
+- Werte 2027: Einkommensteuerreformgesetz 2027 und Pflegeneuordnungsgesetz weiterhin nicht verkündet
+  (Stand 30.12.2026); `TARIFE[2027]` unverändert.
+- Nächste Schritte: Steuertipps und Videos im Fixkostenrechner sichtbar machen (Schritt 3 ist zugeklappt,
+  `frame-src 'none'` blockiert die eingebetteten Videos); Historie vor dem Öffentlichschalten prüfen; Repo
+  öffentlich schalten; Installationstest.
+
 ## 29.12.2026 (Nacht): Tarife 2027 und Bedienung der Rechner-App
 
 - Planjahr 2027 wählbar. Alle Steuer- und Beitragswerte stehen mit Fundstelle in `TARIFE`
