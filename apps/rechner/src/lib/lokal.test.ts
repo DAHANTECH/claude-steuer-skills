@@ -113,10 +113,17 @@ it('verteilt einmalige Firmenkosten auf zwölf Monate ohne den Jahresbetrag zu v
   expect(items[0]).toMatchObject({m26:200,once:true,freq_override:'once'})
   expect(firmYearSum(items,'26') * 12).toBe(2400)
 })
+it('Vorbelegung für Planjahr 2027 nutzt die Monatswerte 2026 als Kostenbasis', () => {
+  vorbelegen({jahr:2027,fixkosten_firma:[{name:'Versicherung',betrag:1200,turnus:'jährlich',vorsteuer:false}]})
+  const {items}=lokal('GET','/breakeven/firm-costs') as {items:FirmCost[]}
+  expect(items[0]).toMatchObject({m26:100})
+  expect(localStorage.getItem(PREFIX+'steuer-rechner.breakeven.year')).toBe('"26"')
+  expect(()=>vorbelegen({jahr:2028})).toThrow('Unterstützte Planjahre: 2024 bis 2027.')
+})
 it('begrenzt das anfängliche Planjahr auf die angebotenen Jahre', async () => {
   vi.useFakeTimers()
   try {
-    for (const [jahr,erwartet] of [[2023,2024],[2025,2025],[2026,2026],[2027,2026]]) {
+    for (const [jahr,erwartet] of [[2023,2024],[2025,2025],[2026,2026],[2027,2027],[2028,2027]]) {
       vi.setSystemTime(new Date(jahr,0,1))
       vi.resetModules()
       const {useAppStore}=await import('../app/store/appStore')
