@@ -52,7 +52,7 @@ def csv_lesen(pfad, felder):
 
 
 def validiere(zeilen, art):
-    gültig, fehler = [], []
+    gültig, fehler, nicht_abgleichbar = [], [], []
     ids = Counter(z.get('id', '') for z in zeilen)
     for nr, z in enumerate(zeilen, 2):
         try:
@@ -60,8 +60,8 @@ def validiere(zeilen, art):
                 raise ValueError('ID fehlt oder ist doppelt')
             datum(z['datum'])
             wert = betrag(z['betrag'])
-            if wert == 0 or (art == 'beleg' and wert < 0):
-                raise ValueError('Nullbetrag oder negativer Belegbetrag: Sonderfall prüfen')
+            if wert == 0:
+                raise ValueError('Nullbetrag: Sonderfall prüfen')
             if not re.fullmatch('[A-Z]{3}', z['währung']):
                 raise ValueError('Währung fehlt oder ist ungültig')
             if not z['partner'].strip():
@@ -69,14 +69,18 @@ def validiere(zeilen, art):
             schalter = ('geprüft',) if art == 'bank' else ('bezahlt', 'verbucht', 'inhalt_geprüft')
             if any(z[k] not in ('ja', 'nein') for k in schalter):
                 raise ValueError('Status muss ja oder nein sein')
-            if art == 'beleg' and (not z['rechnungsnummer'] or z['richtung'] not in ('eingang', 'ausgang')):
-                raise ValueError('Rechnungsnummer oder Zahlungsrichtung fehlt')
+            if art == 'beleg' and z['richtung'] not in ('eingang', 'ausgang'):
+                raise ValueError('Zahlungsrichtung fehlt oder ist ungültig')
+            if art == 'beleg' and (not z['rechnungsnummer'].strip() or wert < 0):
+                nicht_abgleichbar.append(dict(umsatz_id='', beleg_id=z['id'], status='NICHT_ABGLEICHBAR',
+                                             grund=f'{art}, Zeile {nr}: Rechnungsnummer fehlt oder negativer Belegbetrag; manuell prüfen'))
+                continue
             gültig.append(z)
         except (ValueError, KeyError) as exc:
             fehler.append(dict(umsatz_id=z.get('id', '') if art == 'bank' else '',
                                beleg_id=z.get('id', '') if art == 'beleg' else '',
                                status='FEHLER', grund=f'{art}, Zeile {nr}: {exc}'))
-    return gültig, fehler
+    return gültig, fehler, nicht_abgleichbar
 
 
 def verletzungen(u, b, bestehend=False):
@@ -102,9 +106,10 @@ def sonderregeln(profil):
 
 
 def abgleichen(umsätze, belege, profil, fortschritt=None):
-    bank, fehler_bank = validiere(umsätze, 'bank')
-    dokumente, fehler_belege = validiere(belege, 'beleg')
-    ergebnis = {'sichere_buchungen': [], 'unsichere_faelle': [], 'fehler': fehler_bank + fehler_belege}
+    bank, fehler_bank, _ = validiere(umsätze, 'bank')
+    dokumente, fehler_belege, nicht_abgleichbar = validiere(belege, 'beleg')
+    ergebnis = {'sichere_buchungen': [], 'unsichere_faelle': [],
+                'fehler': fehler_bank + fehler_belege + nicht_abgleichbar}
     # Bestehende Verknüpfungen nur auf Betrag, Währung und Richtung prüfen.
     kandidaten = {u['id']: [b for b in dokumente
                            if (not u['beleg_id'] or b['id'] == u['beleg_id'])

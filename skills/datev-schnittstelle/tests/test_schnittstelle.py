@@ -16,6 +16,7 @@ def har():
     protokoll = '<request clientversion="test-version" clientname="test-client"><long name="beraterId" val="11"/><long name="mandantId" val="22"/><long name="zmdtId" val="33"/></request>'
     return {'log': {'entries': [{'request': {
         'url': 'https://test.apps.datev.de/api/bokoump-test/services/Ajax?privat=verwerfen',
+        'method': 'POST',
         'headers': [{'name': 'X-XSRF-Token', 'value': 'ERFUNDENER-TEST-TOKEN'},
                     {'name': 'Authorization', 'value': 'VERWERFEN'}],
         'cookies': [{'name': 'XSRF-TOKEN', 'value': 'ERFUNDENER-TEST-TOKEN'}],
@@ -30,6 +31,21 @@ def test_ermitteln_ohne_geheimnisse(har):
     assert result['lesend_bestätigt'] is False
     assert all(x not in json.dumps(result) for x in ('ERFUNDENER-TEST-TOKEN', 'VERWERFEN', 'privat='))
     assert result == m.ermitteln(har)
+
+
+def test_gemischter_mitschnitt_und_ungültiges_xml(har):
+    erwartet = m.ermitteln(har)
+    url = 'https://test.apps.datev.de/api/document-service-legacy/v1/services/'
+    har['log']['entries'][:0] = [
+        {'request': {'url': url + 'Ajax', 'method': 'GET'}},
+        {'request': {'url': url + 'Bin', 'method': 'POST',
+                     'postData': {'text': 'export=belege', 'mimeType': 'application/x-www-form-urlencoded'}}},
+        {'request': {'url': url + 'Ajax', 'method': 'POST', 'postData': {'text': ''}}},
+    ]
+    assert m.ermitteln(har) == erwartet
+    har['log']['entries'][-1]['request']['postData']['text'] = '<kaputt>'
+    with pytest.raises(ValueError, match='Ungültiges XML'):
+        m.ermitteln(har)
 
 
 @pytest.mark.parametrize('feld', ['headers', 'cookies'])

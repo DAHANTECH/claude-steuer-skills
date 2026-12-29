@@ -10,7 +10,10 @@ DIENSTE = ('bokoump', 'document-service')
 def xml(text):
     if re.search(r'<!\s*(DOCTYPE|ENTITY)', text, re.I):
         raise ValueError('DTD und Entities sind nicht erlaubt')
-    return ET.fromstring(text)
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise ValueError('Ungültiges XML') from exc
 
 
 def werte(text):
@@ -49,6 +52,9 @@ def ermitteln(har):
         if not (url.hostname == 'datev.de' or url.hostname.endswith('.datev.de')):
             raise ValueError('Kein DATEV-Ursprung; Mitschnitt manuell prüfen')
         body = request.get('postData', {}).get('text', '')
+        if (request.get('method') != 'POST' or not url.path.endswith('/services/Ajax')
+                or not body.lstrip().startswith('<')):
+            continue
         daten = werte(body)
         header = {h['name'].lower(): h['value'] for h in request.get('headers', [])}
         xsrf = [k for k in header if 'xsrf' in k or 'csrf' in k]

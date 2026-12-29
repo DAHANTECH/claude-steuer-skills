@@ -28,6 +28,36 @@ def test_exakter_treffer(daten):
     assert m.abgleichen([u], [b], {})['sichere_buchungen'][0]['status'] == 'ZUORDNEN'
 
 
+def test_nicht_abgleichbare_belege_sperren_nur_ihre_fälle(daten):
+    from datetime import date
+    spec = importlib.util.spec_from_file_location('abschluss_p2', ROOT / 'skills/monatsabschluss/scripts/abschluss.py')
+    abschluss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(abschluss)
+    u, b = daten
+    belege = [b, dict(b, id='bon', rechnungsnummer=''), dict(b, id='gutschrift', betrag='-42.17')]
+    result = m.abgleichen([u], belege, {})
+    assert [(z['umsatz_id'], z['status']) for z in result['sichere_buchungen']] == [('u1', 'ZUORDNEN')]
+    assert not result['unsichere_faelle']
+    assert {(z['beleg_id'], z['status']) for z in result['fehler']} == {
+        ('bon', 'NICHT_ABGLEICHBAR'), ('gutschrift', 'NICHT_ABGLEICHBAR')}
+    u.update(beleg_id='b1', geprüft='ja')
+    b.update(umsatz_id='u1', bezahlt='ja', verbucht='ja')
+    nachweis = dict(monat='2026-04', von='2026-04-01', bis='2026-04-30', stand='2026-05-04',
+                    bank_anzahl=1, beleg_anzahl=3, alle_konten=True, belegexport_vollständig=True,
+                    quellen_geprüft=True, summe_eingang='0', summe_ausgang='42.17',
+                    auszugsquelle='Erfundener unabhängiger Auszug, Seite 1')
+    result = abschluss.abschließen('2026-04', [u], belege, {}, nachweis, date(2026, 5, 5))
+    assert result['zähler']['erledigt'] == 1
+    assert result['zähler']['nicht_abgleichbar'] == 2
+    assert result['status'] == 'GESPERRT'
+    assert not any('Vollständigkeitszahl' in grund for grund in result['sperren'])
+    for änderung in (dict(id='b1'), dict(datum='ungültig'), dict(betrag='ungültig'), dict(währung='')):
+        kaputt = [b, dict(belege[1], **änderung)]
+        assert not m.abgleichen([u], kaputt, {})['sichere_buchungen']
+        with pytest.raises(ValueError, match='Ungültige Exportzeilen'):
+            abschluss.abschließen('2026-04', [u], kaputt, {}, nachweis, date(2026, 5, 5))
+
+
 @pytest.mark.parametrize('feld,wert', [('betrag', '-42.18'), ('datum', '2026-04-14'),
     ('verwendungszweck', 'Rechnung TEST-170'), ('partner', 'Anderer Betrieb'),
     ('währung', 'USD'), ('betrag', '42.17')])

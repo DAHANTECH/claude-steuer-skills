@@ -25,8 +25,8 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
         raise ValueError('Monat muss JJJJ-MM sein')
     start = date.fromisoformat(monat + '-01')
     ende = date(start.year, start.month, calendar.monthrange(start.year, start.month)[1])
-    bank, bankfehler = abgleich.validiere(umsätze, 'bank')
-    _, belegfehler = abgleich.validiere(belege, 'beleg')
+    bank, bankfehler, _ = abgleich.validiere(umsätze, 'bank')
+    _, belegfehler, nicht_abgleichbar = abgleich.validiere(belege, 'beleg')
     if bankfehler or belegfehler:
         raise ValueError('Ungültige Exportzeilen; zuerst Abgleichsfehler beheben')
     bewegungen = [u for u in bank if start <= abgleich.datum(u['datum']) <= ende]
@@ -57,7 +57,8 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
     ids = {u['id'] for u in bewegungen}
     index = {z['umsatz_id']: z for liste in zuordnung.values() for z in liste if z['umsatz_id'] in ids}
     belegindex = {b['id']: b for b in belege}
-    gruppen = {'erledigt': [], 'offen_in_datev': [], 'lücken': [], 'sonderfälle': []}
+    gruppen = {'erledigt': [], 'offen_in_datev': [], 'lücken': [], 'sonderfälle': [],
+               'nicht_abgleichbar': nicht_abgleichbar}
     for u in bewegungen:
         z = dict(index[u['id']])
         b = belegindex.get(z['beleg_id'])
@@ -71,7 +72,7 @@ def abschließen(monat, umsätze, belege, profil, nachweis, heute=None):
         else:
             ziel = 'offen_in_datev'
         gruppen[ziel].append(z)
-    if gruppen['offen_in_datev'] or gruppen['lücken']:
+    if gruppen['offen_in_datev'] or gruppen['lücken'] or nicht_abgleichbar:
         sperren.append('Offene Fälle verhindern den Abschluss')
     return dict(monat=monat, status='GESPERRT' if sperren else 'BEREIT_ZUR_ÜBERGABE',
                 sperren=sperren, zähler={k: len(v) for k, v in gruppen.items()}, **gruppen)

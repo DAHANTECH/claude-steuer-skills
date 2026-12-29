@@ -115,3 +115,41 @@ für den Check technisch gesperrt. Regelprüfung erfolgreich. gbrain ist nicht
 verfügbar; lokale Vorgaben und Originalquellen wurden gelesen, eine zusätzliche
 Aktualitätsprüfung über gbrain war nicht möglich. Kein Handlungsbedarf
 innerhalb dieses Korrekturauftrags.
+
+## Nachtrag: P2-Korrekturen zum Review von `2d7ceab`, `159df4d`
+
+Beide P2-Befunde bestätigt und behoben, keine Fehlbefunde:
+
+- P2-1: `schnittstelle.py`, `ermitteln()` wertet nur POST an `/services/Ajax`
+  mit XML-Inhalt aus. GET, leere Bodies und Bin-Formular-POST bleiben unberücksichtigt.
+  `xml()` übersetzt Parserfehler in `ValueError`. Der neue Test
+  `test_gemischter_mitschnitt_und_ungültiges_xml` prüft den gemischten Mitschnitt
+  und den kontrollierten Fehler bei beschädigtem XML. Die vorhandene HAR-Testvorlage
+  enthält jetzt die HTTP-Methode POST.
+- P2-2: `abgleich.py`, `validiere()` trennt erst nach den Strukturprüfungen Belege
+  ohne Rechnungsnummer oder mit negativem Betrag als `NICHT_ABGLEICHBAR` ab.
+  `abgleichen()` meldet sie weiterhin in `fehler.csv`, ohne andere Treffer zu sperren.
+  Doppelte IDs, ungültiges Datum, Betrag oder Währung bleiben globale Sperren.
+  `abschluss.py`, `abschließen()` liefert einen Bericht mit gültigen Zuordnungen
+  und der zusätzlichen Liste samt Zähler `nicht_abgleichbar`, statt abzubrechen.
+  Diese offenen Prüffälle verhindern weiterhin die Übergabefreigabe; alle Belege
+  bleiben in der Vollständigkeitszählung. Der neue Test
+  `test_nicht_abgleichbare_belege_sperren_nur_ihre_fälle` prüft beide Module,
+  beide Sonderfälle und die vier genannten strukturellen Sperren.
+
+Je Befund genau ein neuer Test; beide scheiterten vor der Codekorrektur und bestehen
+danach. Mit der vorhandenen Projektumgebung unter Python 3.14.3, ohne Bytecode und
+pytest-Cache: Modul-Gate 65 bestanden, gesamte Suite 93 bestanden, Musterprofil
+0 Fehler und 0 Warnungen, Leak-Check 0 Treffer bei 147 privaten Sperrbegriffen.
+`git diff --check` ohne Befund. Keine neue vollständige Python-3.12-Prüfung.
+
+P3 unverändert. Keine gemeinsamen Dateien geändert, keine zusätzliche Quelllogik
+übernommen und keine Wünsche an gemeinsame Dateien. Kein Commit, neuer Branch oder
+Worktree. gbrain-Suche nicht verfügbar; lokale Vorgaben und Originalauftrag gelesen,
+keine zusätzliche Aktualitätsprüfung über gbrain.
+
+Abschluss-Check ausgeführt: OFFEN sind die beauftragten uncommitteten Änderungen
+und die beiden vorhandenen, nicht nach `origin/main` übernommenen Feature-Commits.
+Commit und Merge sind ausdrücklich nicht beauftragt. UNGEPRÜFT bleiben Remote-CI
+und der fremde Kickoff zu Schritt 2; Fetch und Remote-Abfragen waren technisch
+gesperrt. Regelprüfung erfolgreich. Kein Handlungsbedarf im Korrekturauftrag.
