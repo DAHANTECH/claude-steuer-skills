@@ -1,0 +1,185 @@
+"""Ausschließlich erfundene Kennzahlen der Musterfirma, keine Portalzugriffe."""
+import importlib.util
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import pytest
+import yaml
+
+DATEI = Path(__file__).parents[1] / 'scripts' / 'ustva_xml.py'
+SPEC = importlib.util.spec_from_file_location('abgaben_ustva', DATEI)
+m = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(m)
+
+
+@pytest.fixture
+def p():
+    return m.profilwerkzeug.lade_musterfirma()
+
+
+@pytest.fixture
+def daten():
+    return {'zeitraum': '2026-09', 'kennzahlen': {
+        '81': '1000.00', '86': '200.00', '41': '300.00', '43': '400.00',
+        '46': '100.00', '47': '19.00', '84': '200.00', '85': '38.00',
+        '66': '50.00', '67': '57.00', '83': '154.00'}}
+
+
+def test_vollständige_xml_aus_musterfirma(daten, p):
+    xml, bericht = m.erzeuge(daten, p, '2026-10-01')
+    assert b'ISO-8859-15' in xml and b'<Elster' not in xml
+    wurzel = ET.fromstring(xml)
+    ns = {'u': 'http://finkonsens.de/elster/elsteranmeldung/ustva/v2026'}
+    assert wurzel.tag == '{' + ns['u'] + '}Anmeldungssteuern'
+    assert wurzel.attrib == {'version': '2026'}
+    assert [el.tag.split('}')[1] for el in wurzel] == ['Erstellungsdatum', 'DatenLieferant', 'Steuerfall']
+    assert wurzel.find('u:Erstellungsdatum', ns).text == '20261001'
+    assert wurzel.find('.//u:Unternehmer/u:Bezeichnung', ns).text == p['firma']['name']
+    assert wurzel.find('.//u:Unternehmer/u:Name', ns).text == p['person']['nachname']
+    assert wurzel.find('.//u:Unternehmer/u:Str', ns).text == 'Beispielallee'
+    assert wurzel.find('.//u:Unternehmer/u:Hausnummer', ns).text == '7'
+    assert wurzel.find('.//u:Steuernummer', ns).text == '1112034567890'
+    kz = wurzel.find('.//u:Umsatzsteuervoranmeldung', ns)
+    assert [el.tag.split('}')[1] for el in kz][3:] == ['Kz' + nr for nr in m.REIHENFOLGE if nr in daten['kennzahlen']]
+    assert wurzel.find('.//u:Kz81', ns).text == '1000'
+    assert wurzel.find('.//u:Kz83', ns).text == '154.00'
+    assert bericht['finanzamt'] == p['firma']['finanzamt']
+    assert bericht['belegprüfung'] == 'UNGEPRÜFT'
+
+
+@pytest.mark.parametrize('feld', ['name', 'finanzamt', 'steuernummer'])
+def test_pflichtstammdaten(daten, p, feld):
+    p['firma'][feld] = ''
+    with pytest.raises(ValueError):
+        m.erzeuge(daten, p)
+
+
+@pytest.mark.parametrize('nr,wert', [('83', '154.01'), ('81', '1000.01'), ('67', '58.00'),
+                                    ('47', '7.00'), ('66', 50), ('66', 'NaN'), ('66', '50,00'),
+                                    ('99', '0.00'), ('10', '0.00')])
+def test_plausibilitätsfehler(daten, p, nr, wert):
+    daten['kennzahlen'][nr] = wert
+    with pytest.raises(ValueError):
+        m.erzeuge(daten, p)
+
+
+@pytest.mark.parametrize('nr', ['83', '81', '66', '46', '85'])
+def test_fehlende_kennzahl(daten, p, nr):
+    del daten['kennzahlen'][nr]
+    with pytest.raises(ValueError):
+        m.erzeuge(daten, p)
+
+
+def test_keine_stille_bundeslandannahme(daten, p):
+    p['module']['ustva'] = {}
+    with pytest.raises(ValueError, match='13-stellige'):
+        m.erzeuge(daten, p)
+    p['firma']['steuernummer'] = '1112034567890'
+    assert m.erzeuge(daten, p)[0]
+
+
+def test_vierteljahr_und_berichtigung(daten, p):
+    daten.update(zeitraum='2026-Q3', berichtigungsgrund='Erfundener Test einer Rechnungskorrektur')
+    daten['kennzahlen']['10'] = '1.00'
+    with pytest.raises(ValueError, match='Turnus|turnus'):
+        m.erzeuge(daten, p)
+    p['steuer']['ustva_turnus'] = 'vierteljährlich'
+    assert b'<Zeitraum>43</Zeitraum>' in m.erzeuge(daten, p)[0]
+
+
+def test_sondervorauszahlung_nur_mit_nachweis(daten, p):
+    daten['kennzahlen'].update({'39': '40.00', '83': '114.00'})
+    with pytest.raises(ValueError, match='Kz 39'):
+        m.erzeuge(daten, p)
+    daten['letzter_zeitraum_dauerfrist'] = True
+    assert b'<Kz83>114.00</Kz83>' in m.erzeuge(daten, p)[0]
+
+
+def test_nullmeldung_und_erstattung(p):
+    daten = {'zeitraum': '2026-09', 'kennzahlen': {'81': '0.00', '66': '0.00', '83': '0.00'}}
+    assert b'<Kz83>0.00</Kz83>' in m.erzeuge(daten, p)[0]
+    daten['kennzahlen'].update({'66': '42.00', '83': '-42.00'})
+    assert b'<Kz83>-42.00</Kz83>' in m.erzeuge(daten, p)[0]
+
+
+def test_xml_escaping_und_ungültige_anschrift(daten, p):
+    p['firma']['name'] = 'Erfundene Wärme & Licht <Test>'
+    xml, _ = m.erzeuge(daten, p)
+    assert b'&amp;' in xml and b'&lt;Test&gt;' in xml and 'Wärme' in xml.decode('iso-8859-15')
+    p['firma']['anschrift']['straße'] = 'Ohne Hausnummer'
+    with pytest.raises(ValueError):
+        m.erzeuge(daten, p)
+
+
+def test_centrest_reverse_charge(p):
+    daten = {'zeitraum': '2026-09', 'kennzahlen': {'81': '0.00', '66': '0.00', '83': '0.00',
+             '46': '0.00', '47': '0.06', '67': '0.06'}}
+    assert b'<Kz47>0.06</Kz47>' in m.erzeuge(daten, p)[0]
+
+
+def test_cli_fehlende_datei_kein_schreiben(tmp_path, monkeypatch, p):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
+    pfad = tmp_path / 'profil.yaml'
+    pfad.write_text(yaml.safe_dump(p), encoding='utf-8')
+    assert m.main(['--profil', str(pfad), '--zeitraum', '2026-09']) == 2
+    assert not (tmp_path / 'daten').exists()
+
+
+def test_cli_erzeugt_datei_und_bericht_ohne_überschreiben(tmp_path, monkeypatch, daten, p):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    pfad = tmp_path / 'profil.yaml'
+    pfad.write_text(yaml.safe_dump(p), encoding='utf-8')
+    eingabe = tmp_path / 'steuerpaket' / '2026-09'
+    eingabe.mkdir(parents=True)
+    (eingabe / 'kennzahlen.json').write_text(json.dumps(daten), encoding='utf-8')
+    args = ['--profil', str(pfad), '--zeitraum', '2026-09']
+    assert m.main(args) == 0
+    ziel = tmp_path / 'ustva' / '2026-09'
+    assert sorted(x.name for x in ziel.iterdir()) == ['pruefbericht.json', 'voranmeldung.xml']
+    vorher = (ziel / 'voranmeldung.xml').read_bytes()
+    ET.fromstring(vorher)
+    assert m.main(args + ['--ausführen']) == 2
+    assert (ziel / 'voranmeldung.xml').read_bytes() == vorher
+
+
+def test_fehlerhafte_eingabe_schreibt_nichts(tmp_path, monkeypatch, daten, p):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path))
+    pfad = tmp_path / 'profil.yaml'
+    pfad.write_text(yaml.safe_dump(p), encoding='utf-8')
+    eingabe = tmp_path / 'steuerpaket' / '2026-09'
+    eingabe.mkdir(parents=True)
+    daten['kennzahlen']['83'] = '1.00'
+    (eingabe / 'kennzahlen.json').write_text(json.dumps(daten), encoding='utf-8')
+    assert m.main(['--profil', str(pfad), '--zeitraum', '2026-09']) == 2
+    assert not (tmp_path / 'ustva').exists()
+
+
+@pytest.mark.parametrize('zeitraum', ['../../fremd', '2026-13', '2026-Q5', '2027-01'])
+def test_zeitraum_verhindert_falsche_dateipfade(tmp_path, monkeypatch, zeitraum):
+    monkeypatch.setenv('STEUER_SKILLS_DATEN', str(tmp_path / 'daten'))
+    assert m.main(['--zeitraum', zeitraum]) == 2
+    assert not (tmp_path / 'daten').exists()
+
+
+@pytest.mark.parametrize('daten', [None, [], 'kein Objekt'])
+def test_ungültiger_json_typ(daten, p):
+    with pytest.raises(ValueError, match='JSON-Objekt'):
+        m.erzeuge(daten, p)
+
+
+def test_quellskripte_sind_python312_syntax():
+    import ast
+    root = Path(__file__).parents[2]
+    for modul in ('ustva', 'oss', 'zm', 'steuerpaket-at', 'elster-nachricht'):
+        dateien = list((root / modul).rglob('*.py'))
+        assert dateien, f'Keine Python-Dateien für {modul} gefunden'
+        for datei in dateien:
+            ast.parse(datei.read_text(encoding='utf-8'), feature_version=(3, 12))
+
+
+def test_berichtigungsgrund_null_ist_fehlend(daten, p):
+    daten['kennzahlen']['10'] = '1.00'
+    daten['berichtigungsgrund'] = None
+    with pytest.raises(ValueError, match='berichtigungsgrund'):
+        m.erzeuge(daten, p)

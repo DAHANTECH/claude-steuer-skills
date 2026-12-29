@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "bundesland": {
+      "const": "Berlin",
+      "description": "Nur für die belegte Umrechnung einer Berliner Landessteuernummer. Andere Länder: firma.steuernummer bereits in 13-stelliger ELSTER-Form hinterlegen."
+    }
+  }
+}
