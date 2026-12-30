@@ -18,6 +18,10 @@
   Pflegeneuordnungsgesetz verkündet; `TARIFE[2027]` unverändert.
 - Prüfungen: Vitest, Build, Python-Tests, Node-Tests, Datenschutz-Sperre 0 Treffer; Sichtprüfung hell und
   dunkel, Videos im Browser abgespielt, kein YouTube-Abruf vor dem Klick (Netzwerkprotokoll).
+- Codex-Review mit drei Rechecks, sieben Befunde behoben: Player passt in niedrige Fenster, läuft minimiert
+  beim Schrittwechsel weiter (Zustand außerhalb der Schritte), endet beim Verlassen des Rechners, Fokus bleibt im
+  Dialog (Hintergrund inert, Fokuswächter) und kehrt beim Schließen zurück, Mini-Player nach Resize sichtbar,
+  Escape anderer Menüs beendet das Video nicht.
 
 ## 29.12.2026: Paket vollständig, Repo noch privat
 
