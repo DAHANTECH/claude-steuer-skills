@@ -7,8 +7,9 @@
   die App nichts von YouTube, auch keine Vorschaubilder. CSP erlaubt als Frame nur diesen Host.
 - Die persönlichen Tipps erscheinen erst mit Deckungsmarge und Wunsch-Netto aus Schritt 2. Ohne diese Angaben
   zeigt Schritt 3 jetzt, wo sie einzutragen sind, und alle Videos zum Thema.
-- FYNESTRA-Demo geprüft: Tipps und Videos erscheinen und spielen ab, sobald Schritt 3 aufgeklappt ist; dort
-  keine Änderung nötig.
+- FYNESTRA-Demo geprüft: Tipps und Videos erscheinen und spielen ab, sobald Schritt 3 aufgeklappt ist. Die
+  Player-Korrekturen aus dem Codex-Review (siehe unten) sind auch dort übernommen, mit Codex-Review ohne Befund,
+  Browserprüfung und grüner CI.
 - Datenschutzprüfung der gesamten Historie (64 Commits, alle Blob-Versionen, Commit-Metadaten,
   Commit-Nachrichten, Refs, PRs, Issues) gegen die private Sperrliste und Muster für E-Mail, IBAN,
   Steuernummer, USt-IdNr. und lokale Pfade: keine echten Treffer. Formale Treffer nur auf zwei in
