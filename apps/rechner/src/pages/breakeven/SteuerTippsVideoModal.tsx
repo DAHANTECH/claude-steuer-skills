@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X, PlayCircle, Minimize2, Maximize2 } from 'lucide-react'
 
 // In-App-Player fuer ein SteuerTipps-YouTube-Video. Zwei Modi - der iframe bleibt durchgehend
@@ -41,13 +42,28 @@ export function SteuerTippsVideoModal({
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose, minimized])
 
-  // Hintergrund-Scroll nur im Modal-Modus sperren (Mini-Modus laesst die App frei scrollen).
+  // Im Modal-Modus: Hintergrund-Scroll sperren und die App inert machen (der Player haengt per Portal
+  // an document.body, ausserhalb von #root). So kann der Fokus auch aus dem YouTube-iframe heraus
+  // nicht hinter das Modal gelangen; keydown-Ereignisse im fremden iframe erreichen uns nicht.
   useEffect(() => {
     if (minimized) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
+    const root = document.getElementById('root')
+    if (root) root.inert = true
+    return () => {
+      document.body.style.overflow = prev
+      if (root) root.inert = false
+    }
   }, [minimized])
+
+  // Fokuswaechter: wer aus dem Dialog heraustabbt (auch aus dem iframe), landet wieder darin.
+  const fokusAnfang = () => { if (!minimized) closeRef.current?.focus() }
+  const fokusEnde = () => {
+    if (minimized) return
+    const f = cardRef.current?.querySelectorAll<HTMLElement>('button')
+    f?.[0]?.focus()
+  }
 
   // Beim Minimieren in der Ecke starten (pos zuruecksetzen); beim Vergroessern wieder zentriert.
   const toggleMin = () => setMinimized((m) => { if (!m) setPos(null); return !m })
@@ -82,7 +98,8 @@ export function SteuerTippsVideoModal({
       }
     : {
         position: 'fixed', zIndex: 1000, top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-        width: 'min(1100px, 94vw)', maxHeight: '92vh', overflow: 'hidden',
+        // Breite auch an der Fensterhoehe begrenzen: Video 16:9 plus Kopfzeile (52 px) passt in 92vh.
+        width: 'min(1100px, 94vw, calc((92vh - 52px) * 16 / 9))', maxHeight: '92vh', overflow: 'hidden',
         background: 'var(--color-surface)', borderRadius: 'var(--radius-lg, 12px)', boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
       }
 
@@ -97,8 +114,9 @@ export function SteuerTippsVideoModal({
     background: 'var(--color-surface-raised)', color: 'var(--color-text-muted)',
   }
 
-  return (
+  return createPortal(
     <>
+      {!minimized && <div tabIndex={0} onFocus={fokusAnfang} aria-hidden style={{ position: 'fixed', width: 0, height: 0, overflow: 'hidden' }} />}
       {!minimized && (
         <div key="overlay" onClick={onClose} aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'var(--color-overlay-scrim)' }} />
       )}
@@ -133,6 +151,8 @@ export function SteuerTippsVideoModal({
           />
         </div>
       </div>
-    </>
+      {!minimized && <div tabIndex={0} onFocus={fokusEnde} aria-hidden style={{ position: 'fixed', width: 0, height: 0, overflow: 'hidden' }} />}
+    </>,
+    document.body,
   )
 }

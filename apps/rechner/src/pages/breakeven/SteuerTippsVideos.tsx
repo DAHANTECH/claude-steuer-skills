@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { create } from 'zustand'
 import { Play, ExternalLink } from 'lucide-react'
 import { ytEmbedUrl, type SteuerTippsVideo } from './steuerTippsAdvice'
 import { SteuerTippsVideoModal } from './SteuerTippsVideoModal'
@@ -7,6 +8,21 @@ import { SteuerTippsVideoModal } from './SteuerTippsVideoModal'
 // Vorschaubild (neutraler Platzhalter). Erst der Klick öffnet den Player mit
 // youtube-nocookie.com; die CSP in index.html erlaubt als Frame nur diesen Host.
 // Kanal/Blog-Verweise (istKanal) öffnen extern in einem neuen Tab.
+
+// Aktives Video liegt außerhalb des Schrittinhalts: Schritt 3 darf zuklappen, der minimierte
+// Player läuft weiter (SteuerTippsPlayer ist im Fixkostenrechner außerhalb der Schritte eingehängt).
+type AktivesVideo = { embedUrl: string; titel: string }
+export const useSteuerTippsPlayer = create<{ aktiv: AktivesVideo | null; setAktiv: (v: AktivesVideo | null) => void }>((set) => ({
+  aktiv: null,
+  setAktiv: (aktiv) => set({ aktiv }),
+}))
+
+export function SteuerTippsPlayer() {
+  const aktiv = useSteuerTippsPlayer((s) => s.aktiv)
+  const setAktiv = useSteuerTippsPlayer((s) => s.setAktiv)
+  if (!aktiv) return null
+  return <SteuerTippsVideoModal key={aktiv.embedUrl} embedUrl={aktiv.embedUrl} titel={aktiv.titel} onClose={() => setAktiv(null)} />
+}
 
 /** Videos der übergebenen Tipps, dedupliziert nach url, Reihenfolge bleibt erhalten. */
 export function eindeutigeVideos(liste: { video?: SteuerTippsVideo }[]): SteuerTippsVideo[] {
@@ -62,7 +78,7 @@ function VideoCard({ video, onOpen }: { video: SteuerTippsVideo; onOpen: (embedU
 }
 
 export function SteuerTippsVideos({ videos, titel = 'Ergänzende Videos' }: { videos: SteuerTippsVideo[]; titel?: string }) {
-  const [aktiv, setAktiv] = useState<{ embedUrl: string; titel: string } | null>(null)
+  const setAktiv = useSteuerTippsPlayer((s) => s.setAktiv)
   if (videos.length === 0) return null
   return (
     <div>
@@ -72,7 +88,6 @@ export function SteuerTippsVideos({ videos, titel = 'Ergänzende Videos' }: { vi
           <VideoCard key={v.url} video={v} onOpen={(embedUrl, t) => setAktiv({ embedUrl, titel: t })} />
         ))}
       </div>
-      {aktiv && <SteuerTippsVideoModal embedUrl={aktiv.embedUrl} titel={aktiv.titel} onClose={() => setAktiv(null)} />}
     </div>
   )
 }
