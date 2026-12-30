@@ -141,8 +141,13 @@ Für Planjahr 2027 übernimmt der Fixkostenrechner die Monatswerte 2026 als Kost
 Der Rechtsformvergleich ersetzt keine Gründungs-/Umwandlungsberatung und keine vollständige Sozialversicherungsprüfung.
 Die Übernahme von Zahlungsterminen, Bilanz/AfA, IAB und Sonderabschreibung muss fachlich geprüft werden.
 
+Schritt 3 „Tipps & Videos“ im Fixkostenrechner verweist auf öffentliche YouTube-Videos. Vor einem Klick lädt die
+App nichts von YouTube, auch keine Vorschaubilder; erst der Klick spielt das Video über youtube-nocookie.com ab
+(einziger in der CSP erlaubter Frame-Host). Die persönlichen Tipps erscheinen, sobald Deckungsmarge und
+Wunsch-Netto in Schritt 2 eingetragen sind.
+
 Entfallen: Login, Tarifstufen, Mandantenwahl, App-Navigation, Drive, DATEV-Abgleich, Server-Belegaggregation,
-KI-/PDF-/Excel-Import und externe Medienabrufe. CSV und JSON bleiben lokal. Keine automatische Klassifizierung
+KI-/PDF-/Excel-Import. CSV und JSON bleiben lokal. Keine automatische Klassifizierung
 als Betriebsausgabe. Bankanalyse berücksichtigt maximal 8.000 Bewegungen und 400 Empfängergruppen pro Datei.
 
 ## Fundstellen

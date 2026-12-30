@@ -4,7 +4,8 @@ import {
 } from './breakevenView'
 import { calcEstGrenzsatzMitSplitting, calcErtragSteuer } from '@/lib/breakeven/engine'
 import { SteuerTippsBerater } from './SteuerTippsBerater'
-import type { Position } from './steuerTippsAdvice'
+import { STEUER_TIPPS_ADVICE, type Position } from './steuerTippsAdvice'
+import { SteuerTippsVideos, eindeutigeVideos } from './SteuerTippsVideos'
 
 // Geteilter Inhalt von Wizard-Schritt 3 "Tipps & Videos" (Standard- + Entscheidungs-Dashboard-Ansicht).
 // Reihenfolge (Ansichtsreihenfolge, answer-first): zuerst das scannbare Hebel-Band
@@ -22,7 +23,14 @@ export default function EmpfehlungUndAnalyse({ computed, setting, konsvMode, ums
   const f = computeFlow(computed, setting, konsvMode, umsOverride ?? undefined)
   // Hebel + Berater nur sinnvoll, wenn ein positiver Ziel-Umsatz existiert (byte-treu zur Gate-Regel f.U>0).
   if (f.U <= 0) {
-    return <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)' }}>Gib dein Ziel ein - dann erscheint hier die Empfehlung.</div>
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
+          Die persönlichen Steuertipps erscheinen, sobald in Schritt 2 eine Deckungsmarge und dein Wunsch-Netto eingetragen sind.
+        </div>
+        <SteuerTippsVideos videos={eindeutigeVideos(STEUER_TIPPS_ADVICE)} titel="Videos zum Thema" />
+      </div>
+    )
   }
 
   const { base, rows } = computeLevers(computed.firmMon, setting.marge_pct, setting.wunsch_mon, computed.params)
