@@ -1,5 +1,24 @@
 # Stand
 
+## 30.12.2026 (Nacht): Steuertipps-Videos sichtbar, Historie geprüft
+
+- Rechner-App, Fixkosten Schritt 3 „Tipps & Videos“: Die Video-Karten fehlten ganz (Player war ein leerer
+  Platzhalter, CSP `frame-src 'none'`). Jetzt Karten mit Player über youtube-nocookie.com; vor dem Klick lädt
+  die App nichts von YouTube, auch keine Vorschaubilder. CSP erlaubt als Frame nur diesen Host.
+- Die persönlichen Tipps erscheinen erst mit Deckungsmarge und Wunsch-Netto aus Schritt 2. Ohne diese Angaben
+  zeigt Schritt 3 jetzt, wo sie einzutragen sind, und alle Videos zum Thema.
+- FYNESTRA-Demo geprüft: Tipps und Videos erscheinen und spielen ab, sobald Schritt 3 aufgeklappt ist; dort
+  keine Änderung nötig.
+- Datenschutzprüfung der gesamten Historie (64 Commits, alle Blob-Versionen, Commit-Metadaten,
+  Commit-Nachrichten, Refs, PRs, Issues) gegen die private Sperrliste und Muster für E-Mail, IBAN,
+  Steuernummer, USt-IdNr. und lokale Pfade: keine echten Treffer. Formale Treffer nur auf zwei in
+  `.leak-allow` freigegebene Werte (Name der Schwester-App, erfundene Beispiel-Steuernummer). Alle Commits mit
+  noreply-Adresse. Gitleaks lokal nicht installiert; CI prüft mit Gitleaks.
+- Werte 2027: Stand BGBl. 2026 I Nr. 435 (29.12.2026) weder Einkommensteuerreformgesetz 2027 noch
+  Pflegeneuordnungsgesetz verkündet; `TARIFE[2027]` unverändert.
+- Prüfungen: Vitest, Build, Python-Tests, Node-Tests, Datenschutz-Sperre 0 Treffer; Sichtprüfung hell und
+  dunkel, Videos im Browser abgespielt, kein YouTube-Abruf vor dem Klick (Netzwerkprotokoll).
+
 ## 29.12.2026: Paket vollständig, Repo noch privat
 
 - 15 Module unter `skills/` (siehe README), ausgeliefert als Claude-Code-Plugin `steuer-skills` im Marketplace
