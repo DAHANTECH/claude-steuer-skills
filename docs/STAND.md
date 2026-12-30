@@ -90,8 +90,8 @@
   Anmeldung 200). Vorher Datenschutzprüfung der gesamten Historie ohne echte Treffer (siehe oben).
 - Installationstest in einer frischen Claude-Code-Umgebung (leerer Konfigurationsordner):
   `claude plugin marketplace add DAHANTECH/claude-steuer-skills` und `claude plugin install steuer-skills@dahantech`
-  erfolgreich; Plugin `steuer-skills` 0.1.0 mit allen 16 Modulen installiert. Gleiches gilt für die
-  Befehle `/plugin marketplace add …` und `/plugin install …` in einer laufenden Sitzung.
+  erfolgreich; Plugin `steuer-skills` 0.1.0 mit allen 16 Modulen installiert. Die Schrägstrich-Befehle
+  `/plugin …` in einer laufenden Sitzung sind dieselben Befehle, dort nicht gesondert getestet.
 
 ## Bekannte Grenzen
 
