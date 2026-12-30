@@ -3,6 +3,7 @@ import type { BreakEvenTaxParams } from '@/lib/breakeven/engine'
 import { EduBox } from './EduBox'
 import { IabRechner } from './IabRechner'
 import { GmbhVergleichTable } from './GmbhVergleichTable'
+import { SteuerTippsVideos, eindeutigeVideos } from './SteuerTippsVideos'
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
@@ -38,8 +39,8 @@ export function SteuerTippsBerater({ position, params }: { position: Position; p
     fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)',
   }
 
-  // "Ergänzende Videos"-Grid (Schritt-3-Mockup V1): die Videos der zur Position passenden Advices,
-  // dedupliziert nach url (ein Video kann zu mehreren Advices gehoeren). Reihenfolge = Advice-Prio.
+  // "Ergänzende Videos": die Videos der zur Position passenden Tipps, dedupliziert, Reihenfolge = Prio.
+  const videos = eindeutigeVideos(advices)
 
   return (
     <>
@@ -109,6 +110,11 @@ export function SteuerTippsBerater({ position, params }: { position: Position; p
         )
       })}
 
+      {videos.length > 0 && (
+        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--color-border)' }}>
+          <SteuerTippsVideos videos={videos} />
+        </div>
+      )}
     </>
   )
 }
