@@ -41,7 +41,11 @@ export function SteuerTippsVideoModal({
   // Nutzer die App bedienen koennen, daher kein Trap und kein aria-modal).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
+      if (e.key === 'Escape') {
+        // Minimiert nur, wenn der Fokus im Player liegt: Escape anderer Menues beendet das Video nicht.
+        if (!minimized || cardRef.current?.contains(document.activeElement)) onClose()
+        return
+      }
       if (e.key === 'Tab' && !minimized) {
         const root = cardRef.current
         if (!root) return
