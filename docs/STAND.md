@@ -25,7 +25,7 @@
 
 ## 29.12.2026: Paket vollständig, Repo noch privat
 
-- 15 Module unter `skills/` (siehe README), ausgeliefert als Claude-Code-Plugin `steuer-skills` im Marketplace
+- 15 Module unter `skills/` (seit dem Rechner 16, siehe README), ausgeliefert als Claude-Code-Plugin `steuer-skills` im Marketplace
   `dahantech` (`.claude-plugin/`). `claude plugin validate ./` besteht (Hinweise: kein Icon, `CLAUDE.md` ist nur
   für Beitragende).
 - Nutzerdaten standardmäßig in `~/Steuer-Skills/` (Profil, Daten, Python-Umgebung), abweichend über
@@ -84,11 +84,14 @@
 - Prüfungen: Vitest, Python-Tests, Build, Datenschutz-Sperre 0 Treffer; Tarif-Tests mit Handrechnung je Zone
   (ledig und verheiratet); Codex-Review mit Recheck, Claude-Review des Codex-Baus; Sichtprüfung hell und dunkel.
 
-## Vor dem Öffentlichschalten
+## Veröffentlicht am 30.12.2026
 
-1. Repo-Sichtbarkeit auf öffentlich stellen (Entscheidung und Klick beim Herausgeber).
-2. Danach einmal in einer frischen Claude-Code-Sitzung installieren:
-   `/plugin marketplace add DAHANTECH/claude-steuer-skills` und `/plugin install steuer-skills@dahantech`.
+- Repo öffentlich: https://github.com/DAHANTECH/claude-steuer-skills (`gh repo view` zeigt PUBLIC, Abruf ohne
+  Anmeldung 200). Vorher Datenschutzprüfung der gesamten Historie ohne echte Treffer (siehe oben).
+- Installationstest in einer frischen Claude-Code-Umgebung (leerer Konfigurationsordner):
+  `claude plugin marketplace add DAHANTECH/claude-steuer-skills` und `claude plugin install steuer-skills@dahantech`
+  erfolgreich; Plugin `steuer-skills` 0.1.0 mit allen 16 Modulen installiert. Gleiches gilt für die
+  Befehle `/plugin marketplace add …` und `/plugin install …` in einer laufenden Sitzung.
 
 ## Bekannte Grenzen
 
