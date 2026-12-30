@@ -20,7 +20,21 @@ export function SteuerTippsVideoModal({
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null
     closeRef.current?.focus()
-    return () => { prevFocus?.focus?.() }
+    return () => {
+      // Erst die Hintergrundsperre aufheben, sonst laesst sich der Video-Button nicht fokussieren
+      // (dieser Cleanup laeuft vor dem der Sperre weiter unten).
+      const root = document.getElementById('root')
+      if (root) root.inert = false
+      prevFocus?.focus?.()
+    }
+  }, [])
+
+  // Nach Groessenaenderung oder Drehen zurueck in die Standard-Ecke, damit der verschobene
+  // Mini-Player samt Knoepfen sichtbar bleibt.
+  useEffect(() => {
+    const onResize = () => setPos(null)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
   }, [])
 
   // Tastatur: Esc schliesst (beide Modi); Tab-Trap nur im Modal-Modus (im Mini-Modus soll der

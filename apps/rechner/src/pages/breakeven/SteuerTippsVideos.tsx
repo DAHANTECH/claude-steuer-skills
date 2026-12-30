@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { Play, ExternalLink } from 'lucide-react'
 import { ytEmbedUrl, type SteuerTippsVideo } from './steuerTippsAdvice'
@@ -20,6 +20,8 @@ export const useSteuerTippsPlayer = create<{ aktiv: AktivesVideo | null; setAkti
 export function SteuerTippsPlayer() {
   const aktiv = useSteuerTippsPlayer((s) => s.aktiv)
   const setAktiv = useSteuerTippsPlayer((s) => s.setAktiv)
+  // Verlässt man den Fixkostenrechner, endet das Video; sonst öffnete es sich bei der Rückkehr erneut.
+  useEffect(() => () => setAktiv(null), [setAktiv])
   if (!aktiv) return null
   return <SteuerTippsVideoModal key={aktiv.embedUrl} embedUrl={aktiv.embedUrl} titel={aktiv.titel} onClose={() => setAktiv(null)} />
 }
